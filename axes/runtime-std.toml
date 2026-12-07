@@ -879,6 +879,65 @@ for w in range(1, 7):
 """
 
 [[cell]]
+id     = "text-utf8-against-python"
+expect = "ok"
+what   = "tx::utf8 and tx::from_utf8 over texts of several scripts and over bytes that are not UTF-8, against Python's str.encode and bytes.decode (C-2)"
+src    = """
+<# std/text => tx
+textos = ["", "A", "ÿ", "こんにちは", "🌕", "Ωμέγα", "Привет", "e\u0301"]
+@ t:textos {
+    b = tx::utf8(t)
+    >> b$# ":"
+    @ c:b { >> " " #|c| }
+    >> " " (tx::from_utf8(b) == t) ¶
+}
+malos = [[128], [97, 98, 128], [192, 128], [193, 191], [224, 128, 128], [237, 160, 128], [244, 144, 128, 128], [245], [255], [227, 129], [240, 159, 140], [97, 227, 129, 147, 227], [195], [194, 65]]
+@ m:malos {
+    b = ""
+    @ x:m { b = b |x| }
+    >> tx::from_utf8(b) ¶
+}
+"""
+oracle.py = """
+textos = ["", "A", "ÿ", "こんにちは", "🌕", "Ωμέγα", "Привет", "e\u0301"]
+for t in textos:
+    b = t.encode("utf-8")
+    print(f"{len(b)}:" + "".join(f" {x}" for x in b) + " #1")
+malos = [[128], [97, 98, 128], [192, 128], [193, 191], [224, 128, 128], [237, 160, 128], [244, 144, 128, 128], [245], [255], [227, 129], [240, 159, 140], [97, 227, 129, 147, 227], [195], [194, 65]]
+for m in malos:
+    try:
+        print(bytes(m).decode("utf-8"))
+    except UnicodeDecodeError as e:
+        print(f"##IO(text::from_utf8: not UTF-8 after {e.start} valid bytes)")
+"""
+
+[[cell]]
+id     = "text-from-utf8-char-out-of-range-for-a-byte"
+expect = "error"
+what   = "text::from_utf8: '{}' is U+{:04X}, out of range for a byte: a byte is a Char from 0x00 to 0xFF (C-2)"
+src    = """
+<# std/text => tx
+t(v) {
+    <~ tx::from_utf8(v)
+}
+>> t("a🌕") ¶
+>> "no llega" ¶
+"""
+
+[[cell]]
+id     = "text-argument-type-must-be-string-or-char"
+expect = "error"
+what   = "text::{fname}: argument type must be String or Char, got {} (D-18, C-2)"
+src    = """
+<# std/text => tx
+t(v) {
+    <~ tx::utf8(v)
+}
+>> t(65) ¶
+>> "no llega" ¶
+"""
+
+[[cell]]
 id     = "bits-argument-type-must-be-int-or-char"
 expect = "error"
 what   = "bits::{f}: argument type must be Int or Char, got {} (D-28)"
