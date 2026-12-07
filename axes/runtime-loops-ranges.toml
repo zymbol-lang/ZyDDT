@@ -440,3 +440,45 @@ A := 1
 B := 1 + 2
 @ i:A..B { >> i ¶ }
 """
+
+# BUG-ZYE-009 (ZyEdit), decided by the author on 2026-12-07: `..` binds looser
+# than arithmetic, so each end of a range — and its step — is a whole addition.
+# The two Rust engines used to read `r1 + 1..r2 - 1` as `r1 + (1..r2) - 1` and
+# refuse it as "ranges can only be used in for-each loops", inside a for-each
+# loop; zyjs read it as written. Python decides what the loops count.
+[[cell]]
+id   = "range-ends-are-additions"
+what = "each end and the step of `a..b:s` is an addition: `..` binds looser than `+ - * / ^`"
+src  = """
+r1 = 1
+r2 = 4
+n = 3
+@ i:r1 + 1..r2 - 1 { >> i " " }
+>> ¶
+@ i:1..n * 2 { >> i " " }
+>> ¶
+@ i:0..n * 3:n - 1 { >> i " " }
+>> ¶
+@ i:2 ^ 3..2 ^ 2 + 5 { >> i " " }
+>> ¶
+@ i:-n..-n + 2 { >> i " " }
+>> ¶
+"""
+oracle.py = """
+r1, r2, n = 1, 4, 3
+print(*range(r1 + 1, r2 - 1 + 1), end=" \\n")
+print(*range(1, n * 2 + 1), end=" \\n")
+print(*range(0, n * 3 + 1, n - 1), end=" \\n")
+print(*range(2 ** 3, 2 ** 2 + 5 + 1), end=" \\n")
+print(*range(-n, -n + 2 + 1), end=" \\n")
+"""
+
+[[cell]]
+id     = "range-with-arithmetic-ends-still-not-a-value"
+expect = "error"
+what   = "a range with arithmetic ends is still only an iterable: outside a loop it is refused"
+src    = """
+a = 1
+b = a + 1..3
+>> b ¶
+"""
