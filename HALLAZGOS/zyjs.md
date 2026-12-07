@@ -31,11 +31,11 @@
 | [`ZYJS-072`](#zyjs-072--la-cuenta-de-decimales-de-un-operador-de-formato-solo-admite-cifras-ascii) | **corregido 2026-10-29** | `#.२\|x\|`, `#!२\|x\|`, `#,.२\|x\|` y `#^.२\|x\|` se rechazaban; los dos Rust los aceptan |
 | [`ZYJS-073`](#zyjs-073--los-textos-se-comparaban-por-unidad-utf-16-y-no-por-punto-de-código) | **corregido 2026-11-22** | `"😀" < "～"` daba `#1`; los otros tres, `#0` |
 | [`ZYJS-074`](#zyjs-074--en-el-navegador-tab-retroceso-y-ctrlletra-no-llegaban-como-en-un-terminal-y-un-shift-suelto-era-una-tecla) | **corregido 2026-11-22** | Tab y Retroceso llegaban como `'\0'`, Ctrl+S como `s`; un Shift suelto entraba en la cola |
-| [`ZYJS-075`](#zyjs-075--twidth-suma-las-columnas-de-cada-punto-de-código-de-un-clúster) | **abierto** | `t::width` de una familia con ZWJ da 6, de un tono de piel 4, de jamo 4 y de CR LF 0; los motores Rust, 2 2 2 1 |
+| [`ZYJS-075`](#zyjs-075--twidth-suma-las-columnas-de-cada-punto-de-código-de-un-clúster) | **corregido** | ~~`t::width` de una familia con ZWJ da 6, de un tono de piel 4, de jamo 4 y de CR LF 0; los motores Rust, 2 2 2 1~~ |
 | [`ZYJS-076`](#zyjs-076--escribir-un-byte-en-su-sitio-copia-el-texto-entero) | **corregido 2026-11-25** | ~~`b[i]$~ v` sobre un String copia el texto entero por cada byte~~: 16 000 bytes, de 4,8 s y 5,8 s a lineal; en `zymbol_vm.js`, leer `b[i]` también recorría el texto |
 | [`ZYJS-077`](#zyjs-077--concatenar-en-un-bucle-copiaba-el-texto-entero) | **corregido 2026-11-25** | `s = s x` en un bucle copiaba el texto entero en cada vuelta: 200 000 vueltas, 9,3 s |
 
-**Uno abierto:** `ZYJS-075`, desde el 2026-11-23. `ZYJS-076` y `ZYJS-077` se abrieron y se corrigieron el 2026-11-25. `ZYJS-074` y `ZYJS-073` se abrieron y se corrigieron el 2026-11-22. `ZYJS-072` se abrió y se corrigió el 2026-10-29. `ZYJS-068` se abrió y se corrigió el 2026-10-19. Esta línea dijo «cinco abiertos» hasta el 2026-10-10, con los cinco corregidos — cuatro desde el 2026-09-15. La tabla no es la lista entera ni el estado vivo: el estado de cada ficha es su línea **Estado**, y `./bin/zyddt findings` lo calcula de ahí — y desde el 2026-10-10 pone en rojo (`STALE SUMMARY`) la fila o la frase de aquí arriba que contradiga a su ficha. `ZYJS-016`, `ZYJS-017` y `ZYJS-018` salieron el 2026-09-14 de ejes declarados para la VM (`error-flow`) y de los que se escribieron para medir lo que esos encontraron, y se corrigieron ese día.
+**Ninguno abierto.** `ZYJS-075` se corrigió el 2026-12-07; se encontró el 2026-11-23. `ZYJS-076` y `ZYJS-077` se abrieron y se corrigieron el 2026-11-25. `ZYJS-074` y `ZYJS-073` se abrieron y se corrigieron el 2026-11-22. `ZYJS-072` se abrió y se corrigió el 2026-10-29. `ZYJS-068` se abrió y se corrigió el 2026-10-19. Esta línea dijo «cinco abiertos» hasta el 2026-10-10, con los cinco corregidos — cuatro desde el 2026-09-15. La tabla no es la lista entera ni el estado vivo: el estado de cada ficha es su línea **Estado**, y `./bin/zyddt findings` lo calcula de ahí — y desde el 2026-10-10 pone en rojo (`STALE SUMMARY`) la fila o la frase de aquí arriba que contradiga a su ficha. `ZYJS-016`, `ZYJS-017` y `ZYJS-018` salieron el 2026-09-14 de ejes declarados para la VM (`error-flow`) y de los que se escribieron para medir lo que esos encontraron, y se corrigieron ese día.
 
 ---
 
@@ -3860,9 +3860,11 @@ físico y para las teclas con nombre del teclado en pantalla. `test_keys.mjs` ha
 
 ## ZYJS-075 — `t::width` suma las columnas de cada punto de código de un clúster
 
-**Estado:** **abierto** desde el 2026-11-23 — sin decisión: los motores Rust dan la respuesta de
-`unicode-width` 0.2 y zyjs debe darla igual. Declarado como deuda en `axes/term-width.toml`
-(`open_finding`), así que es `KNOWN` y no rojo
+**Estado:** **corregido 2026-12-07** — ~~abierto desde el 2026-11-23 — sin decisión: los motores Rust
+dan la respuesta de `unicode-width` 0.2 y zyjs debe darla igual. Declarado como deuda en
+`axes/term-width.toml` (`open_finding`), así que es `KNOWN` y no rojo~~. Sujeto por
+`web/tests/test_width.mjs` (en la puerta) y por las dos celdas de `axes/term-width.toml`, ya sin
+`open_finding`
 **Encontrado por:** el programa de corpus de `tx::graphemes` (D-19), `zyquality/corpus/stdlib/stdlib_text_graphemes.zy`,
 que medía con `t::width` los mismos clústeres que cortaba, el 2026-11-23
 **Motores:** los dos del navegador, `zyjs` y `zymbol_vm.js` (que llama al `std/term` de zyjs). Ningún motor Rust
@@ -3883,6 +3885,30 @@ clústeres de varios puntos de código, y el corpus no tenía ninguno hasta D-19
 **El arreglo** es portar a JavaScript la regla de cadena de `unicode-width` 0.2 (`tables.rs`,
 `width_in_str`) con sus tablas, generadas como `casemap.js` y `graphemes.js`, y comprobarla contra el
 binario de Rust. Cuando se haga, la celda pasa a `DEBT PAID` y hay que quitar el `open_finding`.
+
+**CORREGIDO** el 2026-12-07, como decía el arreglo, y el hueco resultó más ancho que los clústeres. La
+medida de zyjs no era la de `unicode-width` ni para un solo punto de código: una lista de rangos escrita a
+mano, «un subconjunto práctico». Además del enunciado, discrepaba en:
+
+| texto | `zytw` = `zyvm` | `zyjs` antes |
+|---|---|---|
+| `"a\tb"`, `"a\0b"`, `"x" \|127\| "y"` | 3 | 2 — un control vale 1 dentro de un texto |
+| `\|173\|` (guion blando), `\|4448\|` (jamo medial) | 0 | 1 |
+
+- `web/tools/gen_width.mjs` lee las tablas del modo no CJK del `tables.rs` del crate (la 0.2.2 de
+  `Cargo.lock`, Unicode 17) y escribe `web/src/zymbol/width_tables.js`; las saca del crate y no del UCD
+  porque el crate las genera con un guion propio, y derivarlas otra vez sería una segunda implementación.
+- `web/src/zymbol/width.js` porta a mano `lookup_width`, `single_char_width`, `width_in_str` y
+  `str_width`: el texto se recorre desde el final con el estado de 16 bits del crate. Un `Char` es
+  `UnicodeWidthChar::width` (0 para un control) y un texto `UnicodeWidthStr::width`, como en Rust;
+  zyjs medía un `Char` como texto.
+- `web/tests/test_width.mjs`, en la puerta, pregunta al binario por los 1 112 064 puntos de código
+  (como `Char` y como texto de uno) y por 4 000 textos hechos con lo que lee cada estado de la máquina
+  (ZWJ, tonos, banderas, selectores de variación, keycaps, etiquetas, lam-alef, khmer, buginés,
+  tifinagh, lisu, túrquico antiguo, kirat rai, CR LF, controles, jamo): todos iguales, 77 de los textos
+  no son la suma de sus caracteres. Comprobado que falla al estropear una regla y una entrada de tabla.
+- El lienzo del playground mide con la misma función (`codePointDisplayWidth`), así que lo que pinta
+  ocupa lo que el programa calculó.
 
 ## ZYJS-076 — Escribir un byte en su sitio copia el texto entero
 

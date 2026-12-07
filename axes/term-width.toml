@@ -3,9 +3,12 @@
 # `unicode-width` 0.2, which both Rust engines measure with, does not add the
 # columns of a cluster's code points: a family joined by U+200D is 2 columns, an
 # emoji with a skin tone 2, a hangul syllable spelled as jamo 2, and CR LF 1.
-# zyjs adds them per code point and says 6, 4, 4 and 0 (ZYJS-075, filed on
-# 2026-11-23 when `tx::graphemes` brought these clusters into the corpus). The
-# cell is a pure differential: the engines must agree, and they do not yet.
+# zyjs added them per code point and said 6, 4, 4 and 0 (ZYJS-075, filed on
+# 2026-11-23 when `tx::graphemes` brought these clusters into the corpus, and
+# paid on 2026-12-07: web/src/zymbol/width.js ports the crate's rule over its
+# own tables). The cells are a pure differential: the engines must agree.
+# web/tests/test_width.mjs asks the binary of every code point and of 4000
+# texts; these cells keep the cases that were wrong in the gate's own matrix.
 
 id      = "term-width"
 what    = "the display width of a cluster whose code points do not add up"
@@ -23,4 +26,12 @@ de(cps) {
 }
 >> t::width(de([128104, 8205, 128105, 8205, 128103])) " " t::width(de([128077, 127997])) " " t::width(de([4352, 4449, 4520])) " " t::width(de([13, 10])) ¶
 """
-open_finding = "ZYJS-075"
+
+[[cell]]
+id     = "width-of-controls"
+what   = "a control character is 0 columns as a Char and 1 inside a text; a soft hyphen and a medial jamo are 0"
+src    = """
+<# std/term => t
+>> t::width('\\t') " " t::width("a\\tb") " " t::width("a\\0b") " " t::width("x" |127| "y") ¶
+>> t::width(|173|) " " t::width(|4448|) " " t::width("a" |173| "b") ¶
+"""
