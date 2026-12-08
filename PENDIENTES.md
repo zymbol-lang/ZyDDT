@@ -47,8 +47,7 @@ decisión del autor que espera su implementación.
 |---|---|---|---|
 | BUG-TET-009 | `#\|texto\|` con un entero fuera de ±(2^53−1): zyjs da un Int, y lo redondea sin avisar; el resto devuelve el texto intacto. El otro camino de zyjs para lo mismo (`<< #\|v\|`) ya comprueba el rango | `ZyTetris/HALLAZGOS.md` § BUG-TET-009 | `#\|"9007199254740993"\|`: zyjs `9007199254740992 ###`; zytw, zyvm y zymbol_vm.js `9007199254740993 ##"` |
 | BUG-VMJS-001 | `#^.N` en zyjs redondea los empates hacia arriba y escribe un `.0` que los motores Rust no escriben | `web/zymbol_vm/HALLAZGOS.md` § BUG-VMJS-001 | zyjs `1.3e0 3.0e0 1.13e0 5.0e-1`; zytw, zyvm y zymbol_vm.js `1.2e0 2e0 1.12e0 5e-1` |
-| BUG-ZYE-011 | Tras `(a, k) = v[1]` y `v[1]$~ otra`, la VM copia entero el array `a` en la primera edición; el tree-walker no copia nada. Coste, no salida: la puerta no lo ve | `ZyEdit/HALLAZGOS.md` § BUG-ZYE-011 | `ZyEdit/hypotheses/replaced_tuple/` — HOLDS |
-| BUG-ZYE-014 | Insertar en una posición (`a$+[i] v`) y quitar un rango (`a$-[i..j]`) cuestan el array entero en los dos motores de Rust, aunque tenga un solo dueño | `ZyEdit/HALLAZGOS.md` § BUG-ZYE-014 | `ZyEdit/hypotheses/mid_array/` — HOLDS; `ZyEdit/tests/run.sh` lo da como KNOWN en los dos motores |
+| DIS-ZYE-005 | Ningún programa Zymbol puede arrancar otro en un terminal, escribirle y leer lo que dibuja. **Decidido** el 2026-12-08 (D-32): un módulo `std/proc`, según `zymbol-design/PROCESSES.md` (P-1 a P-8), primero con tuberías y después con terminal; se construye en la v0.0.13 | `ZyEdit/HALLAZGOS.md` § DIS-ZYE-005 | las comprobaciones de `ZyEdit/hypotheses/` siguen escritas en Python |
 
 ## 2. Decisiones de diseño sin tomar
 
@@ -63,8 +62,6 @@ bloquea.
 
 | ID | Qué | Origen | Comprobado |
 |---|---|---|---|
-| DIS-ZYE-003 (resto) | Corregido con `<<\| k, m` (D-14), salvo una cosa: en un terminal, Ctrl+/ llega como `7` (y Ctrl+\\, Ctrl+], Ctrl+^ como `4` `5` `6`), con `m = 4`; en el navegador llega como `/`. Los bytes `1c`–`1f` no distinguen esas teclas. Arreglarlo pide el protocolo de teclado de kitty, sin decidir | `ZyEdit/HALLAZGOS.md` § DIS-ZYE-003 | nada: ningún caso pasa por terminal y navegador a la vez |
-| DIS-ZYE-005 | Ningún programa Zymbol puede arrancar otro en un terminal, escribirle y leer lo que dibuja. Es el resto de GAP-GOL-009, y bloquea las etapas 4 y 5 de ZyEdit | `ZyEdit/HALLAZGOS.md` § DIS-ZYE-005 | las comprobaciones de `ZyEdit/hypotheses/` siguen escritas en Python |
 | Serpiente IDEA-001 | Un módulo `std/ansi` con nombres para los colores de `>>~`, en vez de números sueltos | `serpiente/HALLAZGOS_ES.md` § IDEA-001 | «propuesto», sin decisión |
 | Zofía IDEA-Z004 | Lectura con tipo y longitud en el propio operador: `<< :###2 "…"` | `Zofia/HALLAZGOS.md` § IDEA-Z004 | «propuesto», sin decisión |
 | GAP-VMJS-001 | En el navegador, un `<<` (o un `@~`) dentro del comparador de `$^` no puede esperar: el comparador corre en una llamada anidada. Lo cerraría ordenar con la máquina en marcha, que la VM de Rust descartó para sí por coste (`SortNext`) | `web/zymbol_vm/HALLAZGOS.md` § GAP-VMJS-001 | por lectura del código: zymbol_vm.js responde *«not yet: a `<<` that has to wait, inside a sort comparator»* |
@@ -78,8 +75,6 @@ bloquea.
 
 | ID | Qué | Origen | Comprobado |
 |---|---|---|---|
-| GAP-ZYE-008 (resto) | `#\|texto\|` lee un texto como número, pero ningún error de `###"42"`, `##."42"` o `"12" + 1` dice que esa es la forma. Dos proyectos llegaron a la conclusión equivocada (GAP-TET-006) | `ZyEdit/HALLAZGOS.md` § GAP-ZYE-008 | los cuatro motores: `### requires a numeric value, got String`, sin línea de ayuda |
-| BUG-ZYE-009 | `@ i:r1 + 1..r2 - 1` es un error en los dos motores de Rust (*ranges can only be used in for-each loops*); zyjs y zymbol_vm.js lo ejecutan. Aceptarlo o rechazarlo en los cuatro con un mensaje que pida paréntesis | `ZyEdit/HALLAZGOS.md` § BUG-ZYE-009 | zytw y zyvm: el error; zyjs y zymbol_vm.js: un aviso de dirección del rango, y corren |
 | IDEA-TET-007 | Los símbolos de tipo de `#?` (salvo `##_`) no se pueden escribir en una expresión ni en un patrón: `t == ##]` no se parsea | `ZyTetris/HALLAZGOS.md` § IDEA-TET-007 | error de análisis en los cuatro motores |
 | IDEA-TET-008 | `zymbol fmt` rompe un arreglo de 8 números con dos o más negativos en un número por línea; el mismo sin negativos queda en una | `ZyTetris/HALLAZGOS.md` § IDEA-TET-008 | `fmt` de las dos líneas de la ficha: 11 líneas |
 
