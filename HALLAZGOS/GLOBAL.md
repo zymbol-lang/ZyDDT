@@ -10646,3 +10646,48 @@ pasa todas esas comprobaciones.
 ### Corrección (2026-11-22)
 
 `self.output.write(">>|")`, sin el espacio, en `crates/zymbol-formatter/src/visitor.rs`.
+
+---
+
+## GLB-154 — Liberar un valor anidado millones de niveles desbordaba la pila
+
+**Estado:** **corregido 2026-12-16** (v0.0.12) — sin decisión que tomar. Sujeto por
+`a_deep_array_is_released_without_recursion` y `a_deep_dictionary_is_released_without_recursion`
+en `crates/zymbol-common/src/nest.rs`, y por `tests/deep_release.rs` de `zymbol-vm` y de
+`zymbol-interpreter`, que construyen y liberan un millón de niveles en un hilo con 256 KiB de pila
+**Encontrado por:** las sondas de memoria de D-35 en la Raspberry Pi, el 2026-12-15
+(`a = [a, a, a, a]` en `@ { }`, capturado como `##Memory`, abortaba después al liberar)
+**Motores:** zyvm y zytw; zyjs y zymbol_vm.js no, porque su recolector no recurre
+
+```zymbol
+a = [1]
+n = 0
+@ 10000000 { a = [a]
+              n = n + 1 }
+>> "built " n ¶
+```
+
+| motor | daba | da |
+|---|---|---|
+| zyvm | `built 10000000` y, al terminar, `fatal runtime error: stack overflow, aborting`, estado 134 | `built 10000000`, estado 0 |
+| zytw | lo mismo a los 40 000 000 niveles | `built 40000000`, estado 0 |
+
+Con `d = #(k: d)` o `t = (t, 1)` pasaba igual en la VM. No hace falta presión de memoria: diez
+millones de niveles caben en unos cientos de MiB. La liberación derivada de Rust baja un marco de
+pila por nivel —`Rc` → `Vec<Value>` → `Value` → `Rc`…—, y la pila del programa (64 MiB) se acaba
+mucho antes que la memoria.
+
+**Por qué nada lo veía.** Ningún programa del corpus anida más de unas decenas de niveles, y el
+aborto llega después de la última salida: el texto impreso coincide y sólo cambia el estado.
+
+### Corrección (2026-12-16)
+
+El contenido de las colecciones es ahora `zymbol_common::Items` (arreglos, tuplas, capturas) y
+`zymbol_common::Dict` (diccionarios), envoltorios de `Vec` e `IndexMap` con un `Drop` propio.
+Cuentan por hilo cuántas liberaciones de colecciones hay en curso; hasta 256 la liberación es la
+derivada, y más allá los elementos que son el último dueño de una colección se sacan a una lista y
+se vacían uno a uno, de modo que ninguna liberación desciende. Poner el `Drop` sobre `Value`
+habría roto 109 sitios que mueven campos fuera de un valor (38 en la VM, 71 en el TW); el
+envoltorio sólo tocó los constructores. Una primera versión miraba cada elemento al liberar y
+costaba un 2 % de instrucciones a la VM en `zyquality/bench/`; con el contador por colección, el
+coste quedó entre 0 y +0,3 % (callgrind, mediana de tres por la semilla aleatoria del hash).
