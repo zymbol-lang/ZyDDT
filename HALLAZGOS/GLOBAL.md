@@ -10691,3 +10691,48 @@ habría roto 109 sitios que mueven campos fuera de un valor (38 en la VM, 71 en 
 envoltorio sólo tocó los constructores. Una primera versión miraba cada elemento al liberar y
 costaba un 2 % de instrucciones a la VM en `zyquality/bench/`; con el contador por colección, el
 coste quedó entre 0 y +0,3 % (callgrind, mediana de tres por la semilla aleatoria del hash).
+
+## GLB-155 — `zymbol-lsp` no terminaba con `exit`: cada `zyq suite` dejaba dos servidores vivos
+
+**Estado:** **corregido 2026-12-16** (v0.0.12) — sin decisión que tomar. Sujeto por
+`crates/zymbol-lsp/tests/initialize_smoke.rs`: `exit_ends_the_server_with_the_pipe_still_open`
+(un cliente que no ofrece nada, `shutdown` y `exit` sin cerrar stdin: el servidor termina con 0),
+`exit_without_shutdown_is_code_1` e `initialize_handshake_over_stdio` (un cliente como VS Code
+sigue recibiendo el registro del vigilante de ficheros)
+**Encontrado por:** el conteo de procesos tras `zyq suite`, el 2026-12-15: 58 `zymbol-lsp`
+huérfanos en la x86, colgados de `systemd --user`; el 2026-12-16 eran 64, el más viejo de 23 días
+**Motores:** el servidor de lenguaje (`zymbol-lsp` y `zymbol lsp --stdio`); ningún motor de ejecución
+
+Un cliente que anuncia `capabilities: {}`, manda `initialize`, `initialized`, `shutdown` y `exit`,
+y deja su extremo de la tubería abierto —lo que el protocolo permite—:
+
+| servidor | daba | da |
+|---|---|---|
+| `zymbol-lsp` | seguía vivo, para siempre | termina, estado 0 |
+| ídem, `exit` sin `shutdown` | seguía vivo | termina, estado 1 |
+| ídem, sin `initialized` | seguía vivo hasta que el cliente cerraba stdin | termina con `exit` |
+
+Eran dos defectos que se sumaban:
+
+1. **`initialized` esperaba una respuesta que nunca llega.** Registraba el vigilante de ficheros
+   (`client/registerCapability`) y esperaba la respuesta del cliente sin mirar si el cliente
+   ofrecía registro dinámico (`workspace.didChangeWatchedFiles.dynamicRegistration`). Un cliente
+   que no lo ofrece no responde; el manejador quedaba colgado y, detrás de él, el `exit`.
+2. **tower-lsp 0.20 sólo ve el `exit` al leer el mensaje siguiente.** Marca el servicio como
+   terminado, pero su bucle de lectura está parado en stdin hasta que llega otro mensaje o el
+   cliente cierra la tubería; y al soltar el runtime, tokio espera al hilo bloqueado en esa lectura.
+
+**Por qué nada lo veía.** Los dos arneses que lanzan el servidor (`zyquality/lsp/lsp_parity.py` y
+`web/tests/test_lookalike.mjs`) pasaban: comparaban diagnósticos, y lo que dejaban detrás no era
+asunto de nadie. La prueba de humo de Rust respondía al registro y cerraba stdin antes de esperar,
+es decir, codificaba el rodeo: su comentario decía que había que cerrar la tubería «para que el
+`exit` surta efecto». Y VS Code, que sí ofrece registro dinámico y cierra la tubería, nunca lo
+sufría. Un huérfano además retenía el binario: `scp` no podía sobrescribirlo en la Raspberry Pi.
+
+### Corrección (2026-12-16)
+
+El vigilante se registra sólo si el cliente dice aceptarlo. Un envoltorio de `tower::Service`
+(`ExitWatch`) avisa a `run()` cuando pasa un `exit`, y `run()` —que ya no vuelve— termina el
+proceso: 0 tras `shutdown`, 1 sin él, como pide el protocolo. Los dos arneses cierran como manda el
+protocolo (`shutdown`, su respuesta, `exit`, cerrar la tubería) y matan al servidor si a los 5 s
+sigue ahí. Tras una `zyq suite` completa quedan 0 procesos; antes, 2 por corrida.
