@@ -45,8 +45,6 @@ decisión del autor que espera su implementación.
 
 | ID | Qué | Origen | Comprobado |
 |---|---|---|---|
-| BUG-TET-009 | `#\|texto\|` con un entero fuera de ±(2^53−1): zyjs da un Int, y lo redondea sin avisar; el resto devuelve el texto intacto. El otro camino de zyjs para lo mismo (`<< #\|v\|`) ya comprueba el rango | `ZyTetris/HALLAZGOS.md` § BUG-TET-009 | `#\|"9007199254740993"\|`: zyjs `9007199254740992 ###`; zytw, zyvm y zymbol_vm.js `9007199254740993 ##"` |
-| BUG-VMJS-001 | `#^.N` en zyjs redondea los empates hacia arriba y escribe un `.0` que los motores Rust no escriben | `web/zymbol_vm/HALLAZGOS.md` § BUG-VMJS-001 | zyjs `1.3e0 3.0e0 1.13e0 5.0e-1`; zytw, zyvm y zymbol_vm.js `1.2e0 2e0 1.12e0 5e-1` |
 | DIS-ZYE-005 | Ningún programa Zymbol puede arrancar otro en un terminal, escribirle y leer lo que dibuja. **Decidido** el 2026-12-08 (D-32): un módulo `std/proc`, según `zymbol-design/PROCESSES.md` (P-1 a P-8), primero con tuberías y después con terminal; se construye en la v0.0.13 | `ZyEdit/HALLAZGOS.md` § DIS-ZYE-005 | las comprobaciones de `ZyEdit/hypotheses/` siguen escritas en Python |
 
 ## 2. Decisiones de diseño sin tomar
@@ -76,7 +74,6 @@ bloquea.
 | ID | Qué | Origen | Comprobado |
 |---|---|---|---|
 | IDEA-TET-007 | Los símbolos de tipo de `#?` (salvo `##_`) no se pueden escribir en una expresión ni en un patrón: `t == ##]` no se parsea | `ZyTetris/HALLAZGOS.md` § IDEA-TET-007 | error de análisis en los cuatro motores |
-| IDEA-TET-008 | `zymbol fmt` rompe un arreglo de 8 números con dos o más negativos en un número por línea; el mismo sin negativos queda en una | `ZyTetris/HALLAZGOS.md` § IDEA-TET-008 | `fmt` de las dos líneas de la ficha: 11 líneas |
 
 ## 3. Verificaciones pendientes
 
@@ -93,6 +90,5 @@ ese día, con la decisión D-05.
 
 El lenguaje ya lo permite; la aplicación todavía no se ha migrado.
 
-| Aplicación | Qué | Origen | Comprobado |
-|---|---|---|---|
-| GoL | `μέτρηση/όλα.zy` conserva `αριθμός`, una lectura de número escrita a mano, cuando `#\|texto\|` ya lo hace (como migró ZyTetris) | `ZyTetris/HALLAZGOS.md` § GAP-TET-006, «Lo que sigue abierto» | `αριθμός(κείμενο)` sigue en la línea 28 |
+Nada, a 2026-12-17. GoL leía sus argumentos con un analizador escrito a mano (`αριθμός`) y pasó a
+`#|texto|` ese día (`ZyTetris/HALLAZGOS.md` § GAP-TET-006).
