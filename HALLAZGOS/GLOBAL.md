@@ -10736,3 +10736,125 @@ El vigilante se registra sólo si el cliente dice aceptarlo. Un envoltorio de `t
 proceso: 0 tras `shutdown`, 1 sin él, como pide el protocolo. Los dos arneses cierran como manda el
 protocolo (`shutdown`, su respuesta, `exit`, cerrar la tubería) y matan al servidor si a los 5 s
 sigue ahí. Tras una `zyq suite` completa quedan 0 procesos; antes, 2 por corrida.
+
+## GLB-156 — Leer entero un archivo mayor que el límite terminaba el proceso dentro de `!?`
+
+**Estado:** **corregido 2026-12-17** (v0.0.12) — sin decisión que tomar: D-35 ya prometía un
+`##Memory` que `!?` captura. Sujeto por `a_file_larger_than_the_limit_is_caught_before_it_is_read`
+en `crates/zymbol-cli/tests/cli_memory.rs` (un archivo disperso de 1 GiB bajo `--max-memory 256MiB`,
+los dos motores) y por la sonda `p9_read_huge.zy` de `zyquality/stress/` (grupos `files` y `cgroup`)
+**Encontrado por:** las sondas de lectura de archivos grandes del 2026-12-17, pedidas por el autor
+para GAP-ZET-002 (ZyETL: no hay lectura incremental)
+**Motores:** zyvm y zytw; los del navegador leen de un sistema de archivos virtual en memoria
+
+```zymbol
+<# std/io => io
+>< args
+!? { t = io::read(args[1])
+     >> "read " t$# ¶ } :! { >> "caught: " _err ¶ }
+>> "after" ¶
+```
+
+Con un archivo de 1 GiB o de 4 GiB, dentro de un cgroup de 1 GiB:
+
+| motor | daba | da |
+|---|---|---|
+| zyvm, zytw | `error: out of memory: 3.9 GiB more would pass the program's limit of 1 GiB — stopped`, estado 1; ni `caught:` ni `after` | `caught: ##Memory(out of memory: 3.9 GiB more would leave 0 B of the program's limit of 1 GiB)` y `after`, estado 0 |
+
+`io::read_bytes` igual, y además pedía el doble del archivo: el `Vec<u8>` leído y el texto de un
+`Char` por byte, construido sin conocer su tamaño. Uno de 256 MiB no cabía en 1 GiB.
+
+**Por qué.** `std::fs::read_to_string` pide de una vez todo el tamaño del archivo. Una petición que
+por sí sola pasa la pared sólo se puede rechazar desde el asignador, y desde ahí lo único posible es
+terminar el proceso. `$*` ya preguntaba el tamaño antes de pedir la memoria (`memory::admit`) y por
+eso daba un `##Memory` capturable; la lectura de un archivo, cuyo tamaño también se conoce antes, no.
+
+### Corrección (2026-12-17)
+
+`zymbol_common::filepart::admit_whole` pregunta el tamaño del archivo antes de leerlo, en los dos
+motores. `text_of_bytes` dimensiona el texto antes de construirlo y, si el archivo es ASCII, se
+queda con el búfer leído sin copiarlo: `read_bytes` de un CSV ASCII de 256 MiB ocupa ×1,03 del
+archivo, y uno con `ñ` sigue en ×2,1 (el búfer y el texto a la vez), pero ya cabe en 1 GiB. Un
+archivo mayor que la memoria no se lee entero sino por partes (D-36).
+
+## GLB-157 — Dentro de un cgroup, el kernel mataba el programa antes que el vigilante
+
+**Estado:** **corregido 2026-12-17** (v0.0.12) — sin decisión que tomar. Sujeto por
+`a_small_own_wall_keeps_a_band_two_readings_wide` y `max_itself_is_never_crossed` en
+`crates/zymbol-common/src/memory.rs`, y por la sonda `p11_file_lines.zy` del grupo `cgroup` de
+`zyquality/stress/` (un archivo de 256 MiB escrito, leído y cortado en líneas dentro de un cgroup de
+1 GiB: el binario anterior muere por SIGKILL, el actual lo captura; `oom_kills` tiene que ser 0)
+**Encontrado por:** las mismas sondas del 2026-12-17; el escritorio del autor mostró «Aplicación
+detenida: la memoria del dispositivo está casi llena» por cada una
+**Motores:** zyvm y zytw
+
+```zymbol
+<# std/io => io
+>< args
+!? { t = io::read(args[1])
+     ls = t $/ "\n"
+     >> "lines " ls$# ¶ } :! { >> "caught: " _err ¶ }
+>> "after" ¶
+```
+
+Con un CSV de 256 MiB y `systemd-run --user --scope -p MemoryMax=1G -p MemorySwapMax=0`:
+
+| motor | daba | da |
+|---|---|---|
+| zyvm, zytw | nada en la salida; SIGKILL del kernel (`oom-kill` en el registro de systemd), estado −9 | `caught: ##Memory(out of memory: 125 MiB of the program's limit of 1 GiB is left)`, `after` |
+
+**Por qué.** La pared propia del programa (un cgroup, `--max-memory`, `ulimit`) tenía margen duro
+0: sólo rechazaba la petición que por sí sola no cabía. El vigilante lee el sistema cada 16 MiB
+pedidos, y entre dos lecturas las peticiones pequeñas llegaban a `memory.max`: el kernel no espera
+a la lectura siguiente. Hace falta que al cgroup se le cobre algo además del programa —el archivo
+recién leído o escrito—: un texto del mismo tamaño construido en memoria no lo reproduce, y se
+detenía limpio. Lo que ocupa un programa crece además más deprisa que lo
+que pide cuando los bloques son pequeños, porque el asignador redondea cada uno. Con `--max-memory`
+el vigilante es la pared y no hay kernel que llegue antes, así que ahí paraba limpio, con estado 1.
+
+**Comprobado, no supuesto.** Se compiló el código anterior con **sólo** el margen y se repitió el
+caso dos veces en cada motor: el binario anterior murió las cuatro veces por SIGKILL (estado −9);
+con el margen, las cuatro terminaron en una parada limpia, estado 1 y el mensaje de Zymbol. Lo que
+la vuelve capturable es GLB-158.
+
+### Corrección (2026-12-17)
+
+La pared propia tiene un margen duro de dos lecturas (32 MiB, nunca más de un cuarto del límite), y
+la banda blanda empieza encima de él y mide al menos cuatro lecturas: para 1 GiB, duro a 32 MiB y
+blando a 160; para 256 MiB, a 32 y 96. Las cuatro lecturas salieron de la prueba de GLB-158 bajo
+`--max-memory 256MiB`: con dos, el TW cortando líneas pidió de una vez los 32 MiB del arreglo de
+partes, saltó la banda entera y se detuvo en la línea dura. La parada dentro del margen dice ahora
+lo que queda y cuál es el margen (`… would leave 20 MiB of the program's limit of 1 GiB, under its
+margin of 32 MiB — stopped`); la de una petición que de verdad pasa el límite sigue diciendo
+`would pass`. `zymbol-design/MEMORY_LIMITS.md` M-3 lo recoge.
+
+## GLB-158 — Una sola operación que construye millones de valores no dejaba lanzar el `##Memory`
+
+**Estado:** **corregido 2026-12-17** (v0.0.12) para `$/`, sus formas fusionadas de la VM e
+`io::read_lines`; el resto de operaciones nativas no se ha auditado (`MEMORY_LIMITS.md` § 4).
+Sujeto por `cutting_a_text_into_lines_is_caught_inside_the_cut` en
+`crates/zymbol-cli/tests/cli_memory.rs` y por la sonda `p10_split_lines.zy` de `zyquality/stress/`
+**Encontrado por:** las mismas sondas del 2026-12-17
+**Motores:** zyvm y zytw
+
+El programa de GLB-157 con `--max-memory 1GiB` en lugar del cgroup:
+
+| motor | daba | da |
+|---|---|---|
+| zyvm | `error: out of memory: 36 B more would pass the program's limit of 1 GiB — stopped`, estado 1 | `caught: ##Memory(out of memory: 120 MiB of the program's limit of 1 GiB is left)`, `after` |
+| zytw | lo mismo con `64 B` | `caught: ##Memory(… 55 MiB …)`, `after` |
+
+Y contra la pared del sistema (una reserva que deja 1 GiB por encima), el corte cruzaba la línea
+blanda sin que nadie lo dijera: el programa imprimía `lines 7080001` y `after`. Ahora da su
+`##Memory`.
+
+**Por qué.** Los motores lanzan el `##Memory` pendiente en cada llamada y en cada vuelta de bucle.
+`$/` es una sola operación nativa que hace siete millones de peticiones sin llamada ni vuelta de
+bucle en medio: cruzaba la línea blanda y seguía hasta la dura, donde ya no se captura nada.
+
+### Corrección (2026-12-17)
+
+`zymbol_common::memory::within(n)` mira cada 1024 valores si hay un `##Memory` pendiente y, si lo
+hay, la operación lo devuelve y suelta lo que había construido. Lo usan `$/` en los dos motores,
+`StrSplitMap`, `StrSplitFilter` y `StrSplitReduce` en la VM (también en los resultados que
+acumulan), e `io::read_lines`.
