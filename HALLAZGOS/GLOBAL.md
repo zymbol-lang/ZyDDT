@@ -10858,3 +10858,52 @@ bucle en medio: cruzaba la línea blanda y seguía hasta la dura, donde ya no se
 hay, la operación lo devuelve y suelta lo que había construido. Lo usan `$/` en los dos motores,
 `StrSplitMap`, `StrSplitFilter` y `StrSplitReduce` en la VM (también en los resultados que
 acumulan), e `io::read_lines`.
+
+## GLB-159 — Dentro de un cgroup, el vigilante contaba como espacio la caché sucia de un archivo recién escrito
+
+**Estado:** **corregido 2026-12-18** (v0.0.12) — sin decisión que tomar: la regla de M-1 (la caché
+inactiva se recupera antes de matar) no cambia; se acredita sólo la parte que de verdad se puede
+recuperar. Sujeto por `only_clean_cache_the_group_holds_is_room` en
+`crates/zymbol-host/src/memory.rs` y por el grupo `cgroup` de `zyquality/stress/` en los runners de
+GitHub (trabajo `trace` de `interpreter/.github/workflows/stress.yml`)
+**Encontrado por:** la batería de D-35 en los runners de GitHub, la noche del 2026-12-17 al 18, a
+pedido del autor
+**Motores:** zyvm y zytw
+
+La sonda `p11_file_lines.zy` de GLB-157 —un archivo de 256 MiB escrito, leído enseguida y cortado
+en líneas dentro de un cgroup de 1 GiB (`MemoryMax=1G`, `MemorySwapMax=0`)—, que en la estación de
+trabajo se capturaba:
+
+| dónde | daba | da |
+|---|---|---|
+| runners Linux x86_64 y aarch64, glibc y musl, la batería completa | SIGKILL del kernel (`oom_kills=1`) en 8 muestras de 8 (la VM en 7, el TW en 1) | |
+| el grupo `cgroup` solo, cinco rondas en cada arquitectura | SIGKILL de la VM 10 de 10 | `caught: ##Memory(…)` en 6 rondas de 6, ambos motores, `oom_kills=0` |
+| p11 sin leer `memory.stat` desde fuera | SIGKILL 10 de 10 | `caught: ##Memory(out of memory: the next step, 512 MiB more, would leave 0 B of the program's limit of 1 GiB)` 8 de 8 |
+
+**Por qué.** La pared de un cgroup se calculaba como `memory.max − (memory.current −
+inactive_file)`: la caché inactiva se recupera antes de matar. Pero una página escrita y todavía
+no bajada a disco (`file_dirty`, `file_writeback`) también es caché inactiva, y no se puede
+recuperar hasta que el disco la tiene. p11 lee el archivo justo después de escribirlo: sus 256 MiB
+de caché siguen sucios, el vigilante los cuenta como espacio, el corte en líneas crece hasta
+ocuparlos, y el kernel, que no puede soltarlos a tiempo, mata.
+
+**Comprobado, no supuesto** (`zyquality/stress/trace.py`, que corre la sonda en un scope propio y
+lee el cgroup cada 20 ms; `p11c`, que deja una marca tras cada etapa):
+
+- La muerte llega después de `stage_3_read`: en el corte, no al escribir.
+- Leyendo `memory.stat` cada 20 ms desde fuera, p11 se capturó 28 veces de 28; leyendo sólo
+  `memory.current`, murió 10 de 10. Lo que cambia no es lo que ve el vigilante sino el ritmo: con
+  esas lecturas el programa tarda el doble (1,3–2,0 s frente a 0,5–0,7 s), lo bastante para que el
+  kernel baje el archivo a disco. Con `sync` entre escribir y leer (`p11b`) se capturó siempre.
+- **Una primera corrección no bastó** (`7c39d00`): suponía que `memory.stat` llegaba desactualizado
+  y acotaba la caché acreditada por `memory.current` menos la memoria residente del programa. En
+  los runners, el grupo `cgroup` siguió matando p11 en las seis rondas. La cota se queda, porque es
+  cierta; no era la causa.
+
+### Corrección (2026-12-18, `2e8eea4`)
+
+Se acredita sólo la caché inactiva **limpia** —`inactive_file − file_dirty − file_writeback`—, y
+nunca más de lo que `memory.current` tiene además de la memoria residente del propio programa
+(`/proc/self/statm`). Un programa que lee muchos archivos sigue teniendo su caché como espacio; uno
+que acaba de escribir uno grande no cuenta como espacio lo que todavía no está en disco.
+`zymbol-design/MEMORY_LIMITS.md` M-1 lo recoge.
