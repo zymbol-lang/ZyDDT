@@ -10910,8 +10910,8 @@ que acaba de escribir uno grande no cuenta como espacio lo que todavía no está
 
 ## GLB-160 — En macOS, la pared del sistema no detiene a un programa que crece
 
-**Estado:** abierto — pendiente de decisión del autor (las opciones, abajo y en
-`interpreter/ROADMAP_V0012_ES.md` § E)
+**Estado:** abierto — **decidido el 2026-12-18: la opción C** (D-38 en
+`interpreter/ROADMAP_V0012_ES.md`); construido, se cierra cuando el runner de macOS lo confirme
 **Encontrado por:** la batería de D-35 en los runners macOS arm64 de GitHub (`macos-15`, 7 GiB de
 RAM), la noche del 2026-12-17 al 18, a pedido del autor
 **Motores:** zyvm y zytw (el lector de macOS de `zymbol-host`)
