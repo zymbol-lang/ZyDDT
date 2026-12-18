@@ -10907,3 +10907,40 @@ nunca más de lo que `memory.current` tiene además de la memoria residente del 
 (`/proc/self/statm`). Un programa que lee muchos archivos sigue teniendo su caché como espacio; uno
 que acaba de escribir uno grande no cuenta como espacio lo que todavía no está en disco.
 `zymbol-design/MEMORY_LIMITS.md` M-1 lo recoge.
+
+## GLB-160 — En macOS, la pared del sistema no detiene a un programa que crece
+
+**Estado:** abierto — pendiente de decisión del autor (las opciones, abajo y en
+`interpreter/ROADMAP_V0012_ES.md` § E)
+**Encontrado por:** la batería de D-35 en los runners macOS arm64 de GitHub (`macos-15`, 7 GiB de
+RAM), la noche del 2026-12-17 al 18, a pedido del autor
+**Motores:** zyvm y zytw (el lector de macOS de `zymbol-host`)
+
+Un grupo de `zyquality/stress/` por runner (`stress.yml`, trabajo `macos`):
+
+| grupo | resultado |
+|---|---|
+| `defaults` | p1, p2, p3, p6 capturados; **p5 matado por el sistema** a los 67 s con la swap crecida 5,3 GB; **p7 sin detener** hasta el tope de 300 s, con la swap crecida **21,8 GB**; **p8 matado por el sistema** a los 27 s con 5,7 GiB «disponibles» |
+| `engines` | p3 capturado; p5 del TW matado (swap +6,2 GB); p7 del TW sin detener |
+| `swap`, `reserve0`, `max` | p7 sin detener (swap hasta +21,7 GB); p8 matado por el sistema |
+| `concurrent` | 8, 16 y 8 sin reserva: **ninguna de 32 copias capturada**, todas al tope, swap +21,8 GB |
+| `doubling` | **el runner perdió la comunicación** («The hosted runner lost communication with the server»): ocho programas duplicándose a la vez lo tumbaron. La corrida completa de la batería en un solo runner también lo perdió, tras 2 h 07 min |
+| `files`, `deep`, `admin` | todo capturado o terminado: una petición grande sola se prevé, y **la pared propia** (`max`, `--max-memory`) funciona |
+
+**Por qué.** El lector de macOS lee lo disponible como `kern.memorystatus_level × hw.memsize`
+(M-1). En los runners ese nivel no bajó nunca de un tercio de la memoria (2,2–2,4 GiB «disponibles»
+como mínimo, contra una reserva de 716 MiB): macOS mantiene el nivel comprimiendo páginas y
+haciendo crecer la swap en disco, que no tiene tope. Es el mismo mecanismo que en Linux llevó a
+descontar la swap que paga el sistema (M-1, 2026-12-16), regla que `MEMORY_LIMITS.md` § 4 ya
+decía no aplicada en macOS ni Windows. Y el sistema mata (p8: bloques de texto muy comprimibles)
+cuando el compresor se llena, con el nivel todavía alto.
+
+| Opción | Qué es | Contra |
+|---|---|---|
+| A | Aplicar en macOS la regla que ya rige en Linux: descontar lo que la swap del sistema creció en la racha en curso (`vm.swapusage`, por `sysctlbyname` sin asignar) | no ve al compresor: p8 y p5 seguirían muriendo |
+| B | Leer la presión que el propio macOS usa para matar: `kern.memorystatus_vm_pressure_level` (normal, aviso, crítico): `##Memory` en aviso, parada en crítico | una señal de tres valores, no una cantidad: el mensaje no puede decir cuánto queda |
+| **C** (recomendada) | A y B juntas: la swap pagada se descuenta y la presión de aviso dispara el `##Memory` aunque la cantidad parezca alta | dos lecturas más en el vigilante; hay que medirla en el runner antes de darla por buena |
+| D | Para la v0.0.12 alpha, documentarlo como límite conocido de macOS (sólo la pared propia y las peticiones grandes protegen) y construir C en la v0.0.13 | una alpha pública que en macOS no protege la máquina |
+
+Programa de control: `zyquality/stress/probes/p7_random_blocks.zy` con los valores por omisión en
+una Mac de 7 GiB; hoy crece hasta el tope con la swap en +21 GB; con A o C terminaría en `##Memory`.
