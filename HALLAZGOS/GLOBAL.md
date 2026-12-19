@@ -10911,7 +10911,8 @@ que acaba de escribir uno grande no cuenta como espacio lo que todavía no está
 ## GLB-160 — En macOS, la pared del sistema no detiene a un programa que crece
 
 **Estado:** abierto — **decidido el 2026-12-18: la opción C** (D-38 en
-`interpreter/ROADMAP_V0012_ES.md`); construido, se cierra cuando el runner de macOS lo confirme
+`interpreter/ROADMAP_V0012_ES.md`), **completada el mismo día con la capacidad del compresor**;
+construido, se cierra cuando el runner de macOS lo confirme
 **Encontrado por:** la batería de D-35 en los runners macOS arm64 de GitHub (`macos-15`, 7 GiB de
 RAM), la noche del 2026-12-17 al 18, a pedido del autor
 **Motores:** zyvm y zytw (el lector de macOS de `zymbol-host`)
@@ -10944,3 +10945,34 @@ cuando el compresor se llena, con el nivel todavía alto.
 
 Programa de control: `zyquality/stress/probes/p7_random_blocks.zy` con los valores por omisión en
 una Mac de 7 GiB; hoy crece hasta el tope con la swap en +21 GB; con A o C terminaría en `##Memory`.
+
+**Tras la opción C (2026-12-18, corrida 50285283216).** En macOS todos los grupos en verde salvo
+p8 en `defaults`, `swap` y `reserve0`, todavía matado por el sistema: p5 y p7 ya se capturan por
+el aviso de presión, `doubling` 16/16 y `concurrent` 32/32.
+
+**El trazador** (`zyquality/stress/trace_mac.py`, trabajo `trace-macos`, corrida 50297419236)
+dijo por qué. El kernel lo escribe en el registro unificado las tres veces (VM dos, TW una):
+
+```
+memorystatus: {"compressor_exhausted": 1, "zone_map_is_exhausted": 0, "swap_low": 0, "swap_exhausted": 0}
+memorystatus: killing due to "vm-compressor-space-shortage" - compression_ratio=51
+memorystatus: killing largest compressed process zymbol [8195] 42471 MB
+```
+
+p8 escribe bloques de una sola letra, que se comprimen ×51: la RAM no se acaba nunca
+(`memorystatus_level` en 76–81 %, presión 1, «normal», hasta el final). Lo que se llena es el
+compresor, que tiene un tope en **páginas**: `vm.compressor_segment_pages_compressed_limit` =
+2 931 596 páginas de 16 KiB, 45 806 MiB. Las últimas lecturas antes de las dos muertes de la VM
+fueron 44 855 y 44 703 MiB: el **98 %**, el `c_segment_pages_compressed_nearing_limit` de XNU.
+
+**Lo completado (el autor, 2026-12-18: «continuemos con el proceso recomendado»).** El lector de
+macOS lee también lo que le cabe al compresor, `(98 % de vm.compressor_segment_pages_compressed_limit
+− vm.compressor_segment_pages_compressed) × hw.pagesize`, en `Reading.compressor`, y el vigilante
+lo trata como una pared con la banda del sistema (`Cause::Compressor`): `##Memory` bajo la reserva,
+parada bajo la mitad, con mensaje propio («the memory compressor has room for X left, under the
+reserve of Y»). `mem::available()` nunca da más que ese hueco. No es un caso de laboratorio: un
+búfer de bytes en cero (`0x00 $* n`, D-27) se comprime igual de bien.
+
+Programa de control: `zyquality/stress/probes/p8_text_blocks.zy` con los valores por omisión en
+`macos-15`; hoy lo mata jetsam a ~44,9 GB comprimidos; con el hueco del compresor terminaría en
+`##Memory`.
