@@ -10910,9 +10910,9 @@ que acaba de escribir uno grande no cuenta como espacio lo que todavía no está
 
 ## GLB-160 — En macOS, la pared del sistema no detiene a un programa que crece
 
-**Estado:** abierto — **decidido el 2026-12-18: la opción C** (D-38 en
-`interpreter/ROADMAP_V0012_ES.md`), **completada el mismo día con la capacidad del compresor**;
-construido, se cierra cuando el runner de macOS lo confirme
+**Estado:** ~~abierto~~ **CORREGIDO el 2026-12-19** — la opción C (D-38 en
+`interpreter/ROADMAP_V0012_ES.md`), decidida el 2026-12-18 y completada el mismo día con la
+capacidad del compresor; confirmada en los runners de macOS (corrida 50481947979)
 **Encontrado por:** la batería de D-35 en los runners macOS arm64 de GitHub (`macos-15`, 7 GiB de
 RAM), la noche del 2026-12-17 al 18, a pedido del autor
 **Motores:** zyvm y zytw (el lector de macOS de `zymbol-host`)
@@ -10976,3 +10976,25 @@ búfer de bytes en cero (`0x00 $* n`, D-27) se comprime igual de bien.
 Programa de control: `zyquality/stress/probes/p8_text_blocks.zy` con los valores por omisión en
 `macos-15`; hoy lo mata jetsam a ~44,9 GB comprimidos; con el hueco del compresor terminaría en
 `##Memory`.
+
+**CORREGIDO (2026-12-19).** Primero el trazador (corrida 50478422279, intérprete `1a35fce`): p8
+capturado las tres veces, VM dos y TW una, con 676–709 MiB de hueco en el compresor; p7 por el
+aviso de presión; ninguna muerte de jetsam en el registro del kernel. Después la batería completa de
+macOS (corrida 50481947979, los diez grupos):
+
+| grupo | resultado |
+|---|---|
+| `defaults` | 7 de 7 capturados, p5, p7 y p8 incluidos; p8 por el compresor («has room for 695 MiB left, under the reserve of 716 MiB») |
+| `engines` | 3 de 3 capturados en el TW, p5 y p7 incluidos |
+| `swap` | swap_p7 y swap_p8 capturados |
+| `reserve0` | r0_p7, r0_tw_p7, r0_swap_p7 capturados; r0_p8 **detenido por el vigilante** en la pared del compresor (estado 1, «— stopped»): sin reserva no hay franja para el `##Memory`, y es lo diseñado |
+| `concurrent` | 32 de 32 capturados |
+| `doubling` | 16 de 16 capturados; el runner ya no se pierde |
+| `files`, `deep`, `max`, `admin` | sin cambios: todo capturado o terminado |
+
+En ningún grupo mató el sistema un proceso (`system_kills=0` en todas las filas), y el veredicto de
+cada grupo es 0 fallidas, 0 conocidas. La puerta de GitHub del mismo commit, en verde.
+
+Queda, fuera de este hallazgo: con la reserva en 0, la parada dice «under half the reserve of 0 B»,
+redacción que comparte con la pared del sistema; el tamaño pedido no cabe y el mensaje debería
+decirlo así, como ya lo dice la pared propia («would pass the program's limit»).
