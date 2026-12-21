@@ -10910,7 +10910,7 @@ que acaba de escribir uno grande no cuenta como espacio lo que todavía no está
 
 ## GLB-160 — En macOS, la pared del sistema no detiene a un programa que crece
 
-**Estado:** ~~abierto~~ **CORREGIDO el 2026-12-19** — la opción C (D-38 en
+**Estado:** **corregido 2026-12-19** (v0.0.12) — la opción C (D-38 en
 `interpreter/ROADMAP_V0012_ES.md`), decidida el 2026-12-18 y completada el mismo día con la
 capacidad del compresor; confirmada en los runners de macOS (corrida 50481947979)
 **Encontrado por:** la batería de D-35 en los runners macOS arm64 de GitHub (`macos-15`, 7 GiB de
@@ -10997,4 +10997,7 @@ cada grupo es 0 fallidas, 0 conocidas. La puerta de GitHub del mismo commit, en 
 
 Queda, fuera de este hallazgo: con la reserva en 0, la parada dice «under half the reserve of 0 B»,
 redacción que comparte con la pared del sistema; el tamaño pedido no cabe y el mensaje debería
-decirlo así, como ya lo dice la pared propia («would pass the program's limit»).
+decirlo así, como ya lo dice la pared propia («would pass the program's limit»). **Corregido el
+2026-12-21**: cuando lo pedido es más de lo que hay, la parada dice «15 MiB more does not fit in
+what the system has left — stopped» (o «what the memory compressor has left»), sin nombrar la
+reserva.

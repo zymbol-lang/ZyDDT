@@ -56,6 +56,10 @@ nuevo de diseño, a menos que bloquee la salida de la v0.0.11. La razón es el c
 v0.0.11 sale el 2026-11-01 y es una release de optimización. Ninguna de las filas de abajo la
 bloquea.
 
+**Aplazado a v0.0.13** por el autor el 2026-12-21: las cuatro filas que quedan abajo (IDEA-001,
+IDEA-Z004, GAP-VMJS-001, IDEA-TET-007), sin decidir ninguna. La razón: la v0.0.12 se prepara para
+salir y ninguna la bloquea.
+
 ### Entrada y terminal
 
 | ID | Qué | Origen | Comprobado |
