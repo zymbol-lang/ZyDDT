@@ -16,21 +16,14 @@
 > **Para añadir algo** hay que registrarlo antes en su origen. Una fila sin origen no es un
 > pendiente, es una nota.
 >
-> **Comprobado el 2026-10-30.** Cada fila se volvió a ejecutar ese día con el binario de release
-> de `interpreter` en `5a95444` (rama `v0.0.11`, `--features db`) y, para el navegador, con
-> `web` en `22997b7`: **zyjs** es `zymbol.js`, el tree-walker del playground, y **zymbol_vm.js**
-> su VM, el motor por defecto desde la v0.0.11. Los de ZyEdit, con sus propios
-> `hypotheses/*/check.*`. Se barrieron los registros de todas las aplicaciones, los de ZyDDT
-> (`zyddt findings`: ninguna ficha abierta), `AGENTIC.md` (ninguna brecha abierta),
-> `zyquality/bench/` y las deudas `open_finding` de la puerta (ninguna).
+> **Comprobado el 2026-12-23**, la víspera de la v0.0.12. Las filas de abajo se volvieron a mirar
+> ese día con `interpreter` en `8c893ee` (rama `v0.0.12`): IDEA-TET-007 se ejecutó en los cuatro
+> motores, GAP-VMJS-001 se comprobó en el código de `zymbol_vm.js`, y las comprobaciones de
+> `ZyEdit/hypotheses/` dan todas por corregido lo suyo. `zyddt findings` no tiene ninguna ficha
+> abierta y `AGENTIC.md` ninguna brecha.
 >
-> El mismo día se cerraron en su origen: BUG-VMJS-002, -003, -004, -005 y -006
-> (`web/zymbol_vm/HALLAZGOS.md`), BUG-ZYE-013 (su propia prueba en ZyEdit pedía cerrarlo) y
-> klingon HLZ-001, rechazado por la premisa MEM-2. Entraron las fichas abiertas de ZyTetris
-> (2026-10-27/28), las de ZyEdit posteriores al 2026-10-21 y las dos de zymbol_vm.js que quedan.
->
-> **Qué no está aquí.** El plan de la v0.0.11 (`interpreter/ROADMAP_V0011_ES.md`: la 3.3
-> aplazada, la etapa 4 en pausa), que son trabajos y no hallazgos. Tampoco las exclusiones de
+> **Qué no está aquí.** Los planes de versión (`interpreter/ROADMAP_V0011_ES.md` y
+> `ROADMAP_V0012_ES.md`), que son trabajos y no hallazgos. Tampoco las exclusiones de
 > entorno de `zyquality/corpus.toml`, que son decisiones tomadas con su razón.
 >
 > **Rutas.** Relativas a la raíz del espacio de trabajo (`zymbol-lang/`), porque los orígenes
@@ -40,7 +33,7 @@
 
 ## 1. Del lenguaje: decidido, sin corregir
 
-Actualizado el 2026-10-30. Lo que el lenguaje ya dice y algún motor todavía no hace, o una
+Lo que el lenguaje ya dice y algún motor todavía no hace, o una
 decisión del autor que espera su implementación.
 
 | ID | Qué | Origen | Comprobado |
@@ -50,11 +43,6 @@ decisión del autor que espera su implementación.
 ## 2. Decisiones de diseño sin tomar
 
 Son del autor: implementar, aplazar con una razón, o rechazar con una razón.
-
-**Aplazado a v0.0.12** por el autor el 2026-10-24: todo lo de esta sección, y cualquier hallazgo
-nuevo de diseño, a menos que bloquee la salida de la v0.0.11. La razón es el calendario: la
-v0.0.11 sale el 2026-11-01 y es una release de optimización. Ninguna de las filas de abajo la
-bloquea.
 
 **Aplazado a v0.0.13** por el autor el 2026-12-21: las cuatro filas que quedan abajo (IDEA-001,
 IDEA-Z004, GAP-VMJS-001, IDEA-TET-007), sin decidir ninguna. La razón: la v0.0.12 se prepara para
@@ -83,7 +71,7 @@ salir y ninguna la bloquea.
 
 Corregidas en su origen, a falta de una medición que la puerta no puede hacer.
 
-Nada, a 2026-11-01.
+Nada, a 2026-12-23.
 
 ## 4. Documentación
 
