@@ -5,10 +5,11 @@
 # these are forms every engine must refuse, and each cell also provokes the
 # `help:` line that goes with its diagnostic.
 #
-# Two need their input exactly: the invalid escape is a CHAR literal (`'\\q'`)
-# — a string keeps an unknown escape as written — and the unterminated char
-# literal needs the quote to be the LAST byte of the file, which is why that
-# cell's source ends with no newline.
+# The invalid escape has a cell for each literal: until D-30 (2026-12-07) only
+# a CHAR literal refused one (`'\\q'`), and a string dropped the backslash
+# without a word. The unterminated char literal needs its input exactly: the
+# quote must be the LAST byte of the file, which is why that cell's source ends
+# with no newline.
 
 id      = "syntax-lexer"
 what    = "the lexer's diagnostics: each form refused, with its help"
@@ -67,6 +68,14 @@ what = "invalid escape sequence in a char literal"
 src  = """
 c = '\\q'
 >> c ¶
+"""
+
+[[cell]]
+id   = "invalid-escape-in-string-literal"
+what = "invalid escape sequence in a string literal: the same set as a char's, and a backslash for grep is \\\\ (D-30)"
+src  = """
+r = "grep -c '^\\s*//' f.zy"
+>> r ¶
 """
 
 [[cell]]

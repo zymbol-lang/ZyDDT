@@ -48,7 +48,7 @@ n = <\ "printf 'a\\nb\\nc\\n' | wc -l" \>
 id   = "shell-arith"
 what = "a command that computes something"
 src  = '''
-r = <\ "expr 6 \* 7" \>
+r = <\ "expr 6 \\* 7" \>
 >> r
 '''
 

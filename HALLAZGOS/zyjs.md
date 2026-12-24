@@ -29,8 +29,13 @@
 | [`ZYJS-022`](#zyjs-022--un-módulo-importado-con-el-bloque-de-exportación-mal-escrito-se-carga-sin-error) | **corregido 2026-09-15** | un módulo importado con el bloque de exportación mal escrito se cargaba sin error |
 | ~~`ZYJS-060`~~ | **reencaminado 2026-10-11** | no era sólo de `zyjs`: `\ nombre` sobre el estado de un módulo, tres motores y tres respuestas → [`GLB-120`](GLOBAL.md) |
 | [`ZYJS-072`](#zyjs-072--la-cuenta-de-decimales-de-un-operador-de-formato-solo-admite-cifras-ascii) | **corregido 2026-10-29** | `#.२\|x\|`, `#!२\|x\|`, `#,.२\|x\|` y `#^.२\|x\|` se rechazaban; los dos Rust los aceptan |
+| [`ZYJS-073`](#zyjs-073--los-textos-se-comparaban-por-unidad-utf-16-y-no-por-punto-de-código) | **corregido 2026-11-22** | `"😀" < "～"` daba `#1`; los otros tres, `#0` |
+| [`ZYJS-074`](#zyjs-074--en-el-navegador-tab-retroceso-y-ctrlletra-no-llegaban-como-en-un-terminal-y-un-shift-suelto-era-una-tecla) | **corregido 2026-11-22** | Tab y Retroceso llegaban como `'\0'`, Ctrl+S como `s`; un Shift suelto entraba en la cola |
+| [`ZYJS-075`](#zyjs-075--twidth-suma-las-columnas-de-cada-punto-de-código-de-un-clúster) | **corregido** | ~~`t::width` de una familia con ZWJ da 6, de un tono de piel 4, de jamo 4 y de CR LF 0; los motores Rust, 2 2 2 1~~ |
+| [`ZYJS-076`](#zyjs-076--escribir-un-byte-en-su-sitio-copia-el-texto-entero) | **corregido 2026-11-25** | ~~`b[i]$~ v` sobre un String copia el texto entero por cada byte~~: 16 000 bytes, de 4,8 s y 5,8 s a lineal; en `zymbol_vm.js`, leer `b[i]` también recorría el texto |
+| [`ZYJS-077`](#zyjs-077--concatenar-en-un-bucle-copiaba-el-texto-entero) | **corregido 2026-11-25** | `s = s x` en un bucle copiaba el texto entero en cada vuelta: 200 000 vueltas, 9,3 s |
 
-**Ninguno abierto.** `ZYJS-072` se abrió y se corrigió el 2026-10-29. `ZYJS-068` se abrió y se corrigió el 2026-10-19. Esta línea dijo «cinco abiertos» hasta el 2026-10-10, con los cinco corregidos — cuatro desde el 2026-09-15. La tabla no es la lista entera ni el estado vivo: el estado de cada ficha es su línea **Estado**, y `./bin/zyddt findings` lo calcula de ahí — y desde el 2026-10-10 pone en rojo (`STALE SUMMARY`) la fila o la frase de aquí arriba que contradiga a su ficha. `ZYJS-016`, `ZYJS-017` y `ZYJS-018` salieron el 2026-09-14 de ejes declarados para la VM (`error-flow`) y de los que se escribieron para medir lo que esos encontraron, y se corrigieron ese día.
+**Ninguno abierto.** `ZYJS-075` se corrigió el 2026-12-07; se encontró el 2026-11-23. `ZYJS-076` y `ZYJS-077` se abrieron y se corrigieron el 2026-11-25. `ZYJS-074` y `ZYJS-073` se abrieron y se corrigieron el 2026-11-22. `ZYJS-072` se abrió y se corrigió el 2026-10-29. `ZYJS-068` se abrió y se corrigió el 2026-10-19. Esta línea dijo «cinco abiertos» hasta el 2026-10-10, con los cinco corregidos — cuatro desde el 2026-09-15. La tabla no es la lista entera ni el estado vivo: el estado de cada ficha es su línea **Estado**, y `./bin/zyddt findings` lo calcula de ahí — y desde el 2026-10-10 pone en rojo (`STALE SUMMARY`) la fila o la frase de aquí arriba que contradiga a su ficha. `ZYJS-016`, `ZYJS-017` y `ZYJS-018` salieron el 2026-09-14 de ejes declarados para la VM (`error-flow`) y de los que se escribieron para medir lo que esos encontraron, y se corrigieron ese día.
 
 ---
 
@@ -3784,3 +3789,215 @@ token del operador y tenía las suyas. Ahora son las mismas:
 Tres celdas de `runtime-format-convert`: `decimal-count-in-native-digits` (sin `open_finding` desde la corrección; dio
 `DEBT PAID` al aplicarla), `decimal-count-in-mixed-digit-scripts-is-refused` y `decimal-count-name-with-native-digits`.
 Las tres se ponen en rojo con el `zymbol.js` de antes (`WRONG`, `WORDING`, `WRONG`).
+
+---
+
+## ZYJS-073 — Los textos se comparaban por unidad UTF-16 y no por punto de código
+
+**Estado:** **corregido 2026-11-22** (v0.0.12) — sin decisión propia que tomar: la decisión D-05 del autor, ese día, es que
+el texto se ordena por punto de código en los cuatro motores. Sujeto por `zyquality/corpus/collections/sort_orden_natural.zy`
+**Encontrado por:** la sonda de la decisión D-05 (BUG-TET-001), con un carácter fuera del plano básico, el 2026-11-22
+**Motores:** `zyjs`. `zytw`, `zyvm` y `zymbol_vm.js` coinciden entre sí
+
+| programa | `zytw` = `zyvm` = `zymbol_vm.js` | `zyjs` |
+|---|---|---|
+| `>> ("😀" < "～") ¶` | `#0` | `#1` |
+| `>> ["😀", "～"] $^ (x, y -> x < y) ¶` | `[～, 😀]` | `[😀, ～]` |
+
+`orderValues`, que da el orden de `<`, `<=`, `>` y `>=` y por eso el de todo comparador, comparaba dos textos que no son
+números —y dos `Char`— con el `<` de JavaScript, que va por unidad UTF-16. Un carácter fuera del plano básico es un par
+sustituto cuya primera unidad (U+D800–U+DBFF) queda por debajo de U+E000–U+FFFF: `😀` (U+1F600) iba antes de `～`
+(U+FF5E). Rust compara `str` por bytes UTF-8, que es el orden de punto de código, y `zymbol_vm.js` ya lo corregía en su
+`cmpStr`.
+
+### Corrección (2026-11-22)
+
+`cmpCodePoint` en `web/src/zymbol/zymbol.js`, con la misma corrección de sustitutos que `cmpStr` de `vm/values.js`, para los
+textos y los `Char` de `orderValues` y para el orden natural de `$^+`/`$^-` (GLB-152). Los textos que son números siguen
+comparándose como números bajo `<`.
+
+---
+
+## ZYJS-074 — En el navegador, Tab, Retroceso y Ctrl+letra no llegaban como en un terminal, y un Shift suelto era una tecla
+
+**Estado:** **corregido 2026-11-22** (v0.0.12) — sin decisión propia: lo que cada tecla da lo decidieron
+BUG-ZYB-006 (v0.0.9) y D-13, D-14 y D-15 (v0.0.12). Sujeto por `web/tests/test_keys.mjs`, dentro de la puerta
+**Encontrado por:** la construcción de D-14 en el navegador, al leer `BrowserTUI._mapKey`, el 2026-11-22
+**Motores:** los dos del navegador, `zyjs` y `zymbol_vm.js`: comparten el `BrowserTUI` de
+`src/playground/playground.js`. Ningún motor Rust
+
+| tecla | `zytw` = `zyvm` (terminal) | navegador, antes |
+|---|---|---|
+| Tab | `0d9` | `'\0'` |
+| Retroceso | `0d127` | `'\0'` |
+| Ctrl+S | `0d19` | `'s'` |
+| Shift pulsado solo | nada | un `'\0'` en la cola, delante de la tecla siguiente |
+
+BUG-ZYB-006 (v0.0.9) enseñó a `map_key_code` de los motores Rust a dar Tab, Retroceso y Ctrl+letra
+como lo que manda el terminal. `_mapKey` del navegador se quedó como estaba: Tab y Retroceso caían en
+`'\0'`, el mismo valor de «no hay tecla» de `<<|?`, y Ctrl+S llegaba como la letra `s`. Es el mismo
+fallo que BUG-ZYB-006 describió: un atajo Ctrl+X se disparaba al escribir una `x`.
+
+El navegador emite `keydown` también al pulsar Shift, Ctrl o Alt solos. Un terminal no manda nada.
+`_mapKey` los convertía en `'\0'` y los metía en la cola, así que con Shift+→ un `<<| k` leía
+primero un `'\0'`. Hasta D-14 eso pasaba inadvertido, porque Shift+→ no tenía nada que dar.
+
+El teclado en pantalla sí traducía Tab y Retroceso: tenía su propio mapa, distinto del de `_mapKey`.
+
+**Por qué nada lo veía.** Los dos motores del navegador no pasan por la suite `tui`, que necesita un
+pty, y el corpus excluye `pantalla_virtual.zy` en el navegador, porque `--keys` sólo existe en la CLI.
+Nada daba a los motores del navegador una tecla real.
+
+### Corrección (2026-11-22)
+
+`web/src/zymbol/keys.js`, gemelo de `zymbol_common::keys`: `keyOf(e)` da `[carácter, m]` para un
+`KeyboardEvent`, y `null` para un modificador pulsado solo. `BrowserTUI` lo usa para el teclado
+físico y para las teclas con nombre del teclado en pantalla. `test_keys.mjs` hace dos cosas:
+- comprueba `keyOf` con la tabla de las pruebas de Rust;
+- pasa `zyquality/corpus/output/teclas_modificadores.zy` por los dos motores del navegador, con los
+  eventos de navegador de las mismas teclas que nombra su guion `.keys`, y exige el golden que
+  grabaron los motores Rust.
+
+## ZYJS-075 — `t::width` suma las columnas de cada punto de código de un clúster
+
+**Estado:** **corregido 2026-12-07** — ~~abierto desde el 2026-11-23 — sin decisión: los motores Rust
+dan la respuesta de `unicode-width` 0.2 y zyjs debe darla igual. Declarado como deuda en
+`axes/term-width.toml` (`open_finding`), así que es `KNOWN` y no rojo~~. Sujeto por
+`web/tests/test_width.mjs` (en la puerta) y por las dos celdas de `axes/term-width.toml`, ya sin
+`open_finding`
+**Encontrado por:** el programa de corpus de `tx::graphemes` (D-19), `zyquality/corpus/stdlib/stdlib_text_graphemes.zy`,
+que medía con `t::width` los mismos clústeres que cortaba, el 2026-11-23
+**Motores:** los dos del navegador, `zyjs` y `zymbol_vm.js` (que llama al `std/term` de zyjs). Ningún motor Rust
+
+| texto, por puntos de código | `zytw` = `zyvm` | `zyjs` = `zyjsvm` |
+|---|---|---|
+| familia 👨 ZWJ 👩 ZWJ 👧 | 2 | 6 |
+| 👍 + tono de piel 🏽 | 2 | 4 |
+| jamo ᄀ ᅡ ᆨ (una sílaba) | 2 | 4 |
+| CR LF | 1 | 0 |
+
+`displayWidth` en `zymbol.js` suma `codePointDisplayWidth` punto a punto, que es lo que hacía
+`unicode-width` hasta la 0.1. La 0.2, la que usan los motores Rust, mide la cadena con una máquina de
+estados: una secuencia de emoji unida por ZWJ, un emoji con modificador, una sílaba de jamo y otros
+casos (selectores de variación, lam-alef, Lisu…) ocupan lo que ocupa el conjunto. Sólo se nota con
+clústeres de varios puntos de código, y el corpus no tenía ninguno hasta D-19.
+
+**El arreglo** es portar a JavaScript la regla de cadena de `unicode-width` 0.2 (`tables.rs`,
+`width_in_str`) con sus tablas, generadas como `casemap.js` y `graphemes.js`, y comprobarla contra el
+binario de Rust. Cuando se haga, la celda pasa a `DEBT PAID` y hay que quitar el `open_finding`.
+
+**CORREGIDO** el 2026-12-07, como decía el arreglo, y el hueco resultó más ancho que los clústeres. La
+medida de zyjs no era la de `unicode-width` ni para un solo punto de código: una lista de rangos escrita a
+mano, «un subconjunto práctico». Además del enunciado, discrepaba en:
+
+| texto | `zytw` = `zyvm` | `zyjs` antes |
+|---|---|---|
+| `"a\tb"`, `"a\0b"`, `"x" \|127\| "y"` | 3 | 2 — un control vale 1 dentro de un texto |
+| `\|173\|` (guion blando), `\|4448\|` (jamo medial) | 0 | 1 |
+
+- `web/tools/gen_width.mjs` lee las tablas del modo no CJK del `tables.rs` del crate (la 0.2.2 de
+  `Cargo.lock`, Unicode 17) y escribe `web/src/zymbol/width_tables.js`; las saca del crate y no del UCD
+  porque el crate las genera con un guion propio, y derivarlas otra vez sería una segunda implementación.
+- `web/src/zymbol/width.js` porta a mano `lookup_width`, `single_char_width`, `width_in_str` y
+  `str_width`: el texto se recorre desde el final con el estado de 16 bits del crate. Un `Char` es
+  `UnicodeWidthChar::width` (0 para un control) y un texto `UnicodeWidthStr::width`, como en Rust;
+  zyjs medía un `Char` como texto.
+- `web/tests/test_width.mjs`, en la puerta, pregunta al binario por los 1 112 064 puntos de código
+  (como `Char` y como texto de uno) y por 4 000 textos hechos con lo que lee cada estado de la máquina
+  (ZWJ, tonos, banderas, selectores de variación, keycaps, etiquetas, lam-alef, khmer, buginés,
+  tifinagh, lisu, túrquico antiguo, kirat rai, CR LF, controles, jamo): todos iguales, 77 de los textos
+  no son la suma de sus caracteres. Comprobado que falla al estropear una regla y una entrada de tabla.
+- El lienzo del playground mide con la misma función (`codePointDisplayWidth`), así que lo que pinta
+  ocupa lo que el programa calculó.
+
+## ZYJS-076 — Escribir un byte en su sitio copia el texto entero
+
+**Estado:** **corregido 2026-11-25** — ~~abierto desde el 2026-11-25 — decidido por el autor (B-2 de
+`zymbol-design/BYTES.md`): los motores Rust escriben en su sitio y el navegador queda como deuda declarada~~.
+El autor pidió el mismo día depurarlo. Sujeto por `zyquality/cost/cost.toml`, caso
+`growth/byte-write-in-place`, ya sin `open_finding` y con `zyjsvm` entre sus motores, y por
+`zyquality/corpus/strings/buffer_write_in_place.zy`
+**Encontrado por:** la medición de § 7 de `zymbol-design/BYTES.md` (hoy § 6), el 2026-11-24
+**Motores:** los dos del navegador, `zyjs` y `zymbol_vm.js`. Ningún motor Rust desde el 2026-11-25
+
+El bucle escribe `n` bytes de `0x80` a `0xFF`, uno por uno, en un buffer de `n`:
+
+```zymbol
+b = ""
+@ _i:1..n { b = b 0x80 }
+@ i:1..n { b[i]$~ 0xFF }
+```
+
+| n | `zytw` | `zyvm` | `zyjs` | `zyjsvm` |
+|---:|---:|---:|---:|---:|
+| 4 000 | 12 ms | 15 ms | 448 ms | 417 ms |
+| 16 000 | 25 ms | 46 ms | 4 792 ms | 5 763 ms |
+
+Un string de JavaScript no se puede modificar: `b[i]$~ v` construye uno nuevo con el texto entero, y
+un bucle sobre las posiciones de un buffer es cuadrático. Los motores Rust tenían el mismo coste
+(59 ms → 600 ms en la VM) hasta el 2026-11-25, cuando `Text` y `ZyStr` aprendieron a cambiar un
+carácter por otro del mismo ancho en UTF-8 sin mover ningún byte, si nadie más tiene el texto.
+
+~~**El arreglo** necesita otra forma del String en el navegador mientras se edita — un array de
+puntos de código, o bytes en un `Uint8Array` para un texto en que todo carácter es `≤ 0xFF` — que se
+vuelve texto cuando se lee como texto. Es la opción que el autor no tomó en B-2 por su tamaño: toca
+todas las operaciones de texto de los dos motores.~~
+
+**CORREGIDO** el 2026-11-25, sin tocar las demás operaciones de texto, de un modo distinto en cada
+motor:
+
+- **`zyjs`** ya guardaba en cada texto el array de sus caracteres (GLB-139) y ya sabía qué variable
+  es la única dueña de un Array (`own`, ZYJS-014). Un texto que su variable posee es ahora un
+  `OwnedText`: los caracteres son la verdad, `b[i]$~ v` cambia uno de ellos, y el string se construye
+  cuando alguien lee el texto entero. `Env.get` le quita la marca en cuanto el texto pasa a otro
+  nombre, a un argumento o a una captura, y desde entonces ese objeto no vuelve a cambiar.
+- **`zymbol_vm.js`** guarda el texto en un registro como string de JavaScript, y no tiene dónde
+  apuntar nada. Los textos que se indexan dejan en una caché pequeña su cuenta y si algún carácter
+  ocupa dos unidades UTF-16; el mismo string, el mismo puntero, la encuentra sin leerse. El primer
+  `b[i]$~ v` sobre un texto largo lo parte en un árbol de trozos de 64 puntos de código cuya raíz
+  es el propio texto, unido con `+`, que V8 hace sin copiar. Una escritura rehace su trozo y los
+  log n nodos de encima; una lectura va a su trozo y no aplana nada. **Leer** `b[i]` también era
+  cuadrático en este motor: contaba los puntos de código desde el principio cada vez.
+
+| n | `zyjs` antes | `zyjs` después | `zyjsvm` antes | `zyjsvm` después |
+|---:|---:|---:|---:|---:|
+| 16 000 escrituras | 4 792 ms | 235 ms (escritas y leídas) | 5 763 ms | 204 ms (escritas y leídas) |
+| 256 000 escrituras y lecturas | — | 1 311 ms | — | 363 ms |
+| 1 000 000 escrituras y lecturas | — | — | — | 857 ms |
+
+Una escritura que cambia el ancho (un carácter de una unidad por uno de dos, o por un texto de
+varios) sigue cortando el texto, como en los motores Rust.
+
+### Por qué no lo vio nadie
+
+`zyquality/cost/` no medía `zymbol_vm.js`, el motor por defecto del playground desde la v0.0.11: su
+tabla de motores tenía `zytw`, `zyvm` y `zyjs`. Tiene `zyjsvm` desde este hallazgo.
+
+## ZYJS-077 — Concatenar en un bucle copiaba el texto entero
+
+**Estado:** **corregido 2026-11-25** — sin decisión que tomar: el texto que resulta es el mismo, y
+`growth/concat-local` ya declaraba que construir un texto añadiendo es lineal
+**Encontrado por:** el caso de coste de ZYJS-076, cuyo buffer se construye byte a byte, el 2026-11-25
+**Motores:** `zyjs`. `zymbol_vm.js` ya era lineal
+
+```zymbol
+b = ""
+@ _i:1..n { b = b 0x80 }
+```
+
+| n | `zyjs` antes | `zyjs` después |
+|---:|---:|---:|
+| 50 000 | 498 ms | 256 ms |
+| 200 000 | 9 314 ms | 597 ms |
+| 800 000 | — | 1 707 ms |
+
+La yuxtaposición unía sus partes con `join('')`, que escribe un string nuevo con el texto entero:
+`b = b x` copiaba `b` en cada vuelta. Ahora las une con `+`, que V8 hace sin copiar (una cadena de
+pares que se aplana una sola vez, cuando se lee), y es por lo que `s += x` en un bucle es lineal en
+JavaScript. Lo mismo en la forma con `°` y en la unión por comas.
+
+### Por qué no lo vio nadie
+
+`growth/concat-local` mide a `zyjs` con `n = 20 000`, donde la copia todavía no domina. Sube a
+200 000 con este hallazgo.
+

@@ -7684,7 +7684,12 @@ Lo que la comprueba:
 ## GLB-109 — Un valor calculado no se puede convertir en `Char`: hay literal por código, pero ningún paso de entero a carácter
 
 **Estado:** **corregido 2026-10-09** — decidido por el autor el 2026-10-09 (D1): `##'expr` convierte un `Int` en
-su carácter, con la forma de sus hermanas
+su carácter, con la forma de sus hermanas. **Revisado el 2026-11-24 (D-24, v0.0.12):** el autor retiró `##'` de las
+expresiones, y `##!` sobre un `Char`: un carácter y su código pasan sólo por `0d|…|` (`0d|n|` y `0d|c|`). El hallazgo
+sigue corregido —el paso de entero a carácter existe—, con otra forma; lo sujetan `casts/07_int_to_char.zy` y las
+celdas `decimal-door-*` de `runtime-format-convert`. **Revisado otra vez el mismo día (D-25):** `0d` volvió a dar texto como sus tres hermanas, y quedaron tres
+puertas: la base da el texto (`0d|'A'|` es `"0d65"`), las barras solas el carácter (`|65|`, `|"0x41"|`) y `#|…|` el
+número (`#|'A'|` es 65). Las celdas conservan el nombre `decimal-door-*`.
 **Encontrado por:** ZyBF, `GAP-BF-001`: un intérprete de Brainf\*\*\* escrito en Zymbol (`ZyBrainfuck/`,
 2026-10-01), cuya instrucción `.` imprime «el carácter cuyo código es el valor de la celda»; validado contra la
 rama `v0.0.10` el 2026-10-09
@@ -10540,3 +10545,459 @@ verificara la descarga con él la habría visto alterada.
 
 Ninguna prueba: no hay nada que ejecutar antes de que exista una release. Lo sujeta la fase 5 de
 `agents/release_installers.md`, que ahora comprueba cada fichero `SHA256*` de la release contra el fichero que nombra.
+
+---
+
+## GLB-152 — `$^+` y `$^-` no ordenaban los `Char`, y devolvían intacto, sin error, lo que no tiene orden natural
+
+**Estado:** **corregido 2026-11-22** (v0.0.12) — decisiones del autor D-05, D-07 y D-08 de ese día, las tres con la opción
+recomendada. Sujeto por `zyquality/corpus/collections/sort_orden_natural.zy`, que pasa igual en los cuatro motores
+**Encontrado por:** la sonda de la decisión D-05 (orden del texto, BUG-TET-001 · GAP-TET-002), al barrer el rango de tipos
+que pide `zymbol-design/HOW_TO_CHANGE_ZYMBOL.md` § 5 y no sólo el texto, el 2026-11-22
+**Motores:** los cuatro (`zytw`, `zyvm`, `zyjs`, `zymbol_vm.js`), que coincidían. Clase 1: los cuatro coinciden y los cuatro
+están mal, y ningún diferencial podía verlo
+
+| programa | los cuatro, antes |
+|---|---|
+| `>> ['b', 'A', 'a'] $^+ ¶` | `[b, A, a]` — intacto |
+| `>> ['b', 'A', 'a'] $^- ¶` | `[a, A, b]` — el de entrada, al revés (`zyjs`: `[b, A, a]`) |
+| `>> [[2], [1]] $^+ ¶` | `[[2], [1]]` |
+| `>> [(2, 1), (1, 2)] $^+ ¶` | `[(2, 1), (1, 2)]` |
+| `>> #[3, "a", 1] $^+ ¶` | `[3, a, 1]` — ni siquiera los dos enteros |
+
+`GUIDE.md` decía *«Chars compare by code point»*, y `('b' < 'A')` daba `#0` en los cuatro. Lo que faltaba era el brazo de
+`Char` en la comparación natural: `natural_cmp` del tree-walker devolvía `None` y la llamada lo leía como `Equal`;
+`vm_natural_cmp` y `naturalCmp` de `zymbol_vm.js` respondían `Equal`/`0` a todo lo que no conocían, y `zyjs` restaba
+`a.v - b.v`, `NaN` con dos textos. Un orden en que todo es igual deja el arreglo como estaba, y `$^-`, que ordena y luego
+invierte, lo daba al revés. Con arreglos, tuplas, diccionarios o un `#[…]` mezclado pasaba lo mismo, y `<` entre esos
+mismos valores ya era un `##Type` (*cannot compare values with operator '<': Array and Array*).
+
+### Qué se decidió
+
+- **D-05:** el texto se ordena por punto de código en los cuatro motores (lo que ya hacían tres; `zyjs` es BUG-TET-001).
+- **D-07:** `$^+` **no** usa la lectura numérica de `<` (`"10" > "9"`). Mezclada con textos que no son números no es un
+  orden total —`"2" < "10"`, `"10" < "1a"` y `"1a" < "2"` forman un ciclo— y el comparador `$^ (x, y -> x < y)` da
+  `[1a, 2, 10]` o `[2, 10, 1a]` según el orden en que entren los mismos tres textos. Python, el oráculo, ordena
+  `["10", "9", "100"]` como `['10', '100', '9']`, que es lo que da `$^+`.
+- **D-08:** dos elementos sin orden natural entre ellos son un `##Type`, levantado antes de mover nada, como `<`.
+
+### Corrección (2026-11-22)
+
+El orden natural existe entre números (Int y Float juntos), entre textos, entre caracteres y entre Bools. Los cuatro motores
+comprueban primero el arreglo —el primer elemento y el primero que no es de su clase, o los dos primeros si su clase no
+tiene orden— y nombran esa pareja, que no depende del algoritmo de ordenación y es por eso la misma en los cuatro:
+
+| motor | dónde |
+|---|---|
+| `zytw` | `natural_kind`, `natural_unordered` y el brazo `Char` de `natural_cmp`, en `crates/zymbol-interpreter/src/collection_ops.rs` |
+| `zyvm` | `vm_natural_kind`, `vm_natural_unordered` y el brazo `Char` de `vm_natural_cmp`, en `crates/zymbol-vm/src/lib.rs` |
+| `zyjs` | `naturalKind`, `naturalUnordered`, `naturalCmp` y `cmpCodePoint`, en `web/src/zymbol/zymbol.js`; `$^-` ordena y luego invierte, como los demás |
+| `zymbol_vm.js` | `naturalUnordered` y el brazo `T_CHAR` de `naturalCmp`, en `web/src/zymbol/vm/values.js`; la comprobación, en `ArraySort` de `vm/machine.js` |
+
+| programa | los cuatro, ahora |
+|---|---|
+| `>> ['b', 'A', 'a'] $^+ ¶` | `[A, a, b]` |
+| `>> ['b', 'A', 'a'] $^- ¶` | `[b, a, A]` |
+| `>> [[2], [1]] $^+ ¶` | `##Type($^+ cannot order Array and Array` + `help: give the order with a comparator: $^ (a, b -> …))` |
+| `>> #[3, "a", 1] $^+ ¶` | `##Type($^+ cannot order Int and String …)` |
+| `>> [[1]] $^+ ¶`, `>> [] $^+ ¶` | `[[1]]`, `[]`: sin dos elementos no hay nada que comparar ni que rechazar |
+
+### Qué no cubre
+
+`NaN`: sigue ordenándose como igual a todo, como antes, en los cuatro. No se decidió nada sobre él.
+
+### Qué lo sujeta
+
+`zyquality/corpus/collections/sort_orden_natural.zy` y su golden: textos con mayúsculas, acentos, cirílico y un carácter
+fuera del plano básico, textos numéricos frente a `<`, caracteres, los casos de menos de dos elementos y los cinco
+rechazos, uno de ellos capturado por su familia (`:! ##Type`). Y
+`zyquality/corpus/errors/runtime/sort_sin_orden_natural.zy`, el mismo rechazo sin capturar, que es lo que
+`zyquality/messages/reach.py` lee.
+
+### Lo que salió al sujetarlo
+
+`reach.py` emparejaba los diagnósticos línea por línea, y un mensaje que lleva su ayuda dentro (`"…\nhelp: …"`) sale en
+dos líneas: ninguno podía verse provocado. Los siete que había estaban en `messages/reach.baseline` como «nada lo
+provoca», con ficheros del corpus que los provocaban. Ahora une la línea del diagnóstico con la línea `help:` que la sigue;
+los siete salieron de la línea base con `--prune`.
+
+---
+
+## GLB-153 — `zymbol fmt` escribía `>>|  {`, con dos espacios, en todo programa con un bloque TUI
+
+**Estado:** **corregido 2026-11-22** (v0.0.12) — sin decisión que tomar. Sujeto por
+`test_format_tui_block_and_key_input` en `crates/zymbol-formatter/src/lib.rs`
+**Encontrado por:** el formateo de `zyquality/tui/keys_mods.zy` al construir D-14, el 2026-11-22
+**Motores:** ninguno: es el formateador, que comparten la CLI y el LSP
+
+| programa | `zymbol fmt` daba | da |
+|---|---|---|
+| `>>| {` ⏎ `    >> "a" ¶` ⏎ `}` | `>>|  {` | `>>| {` |
+
+El brazo de `Statement::TuiBlock` escribía `">>| "` y luego llamaba a `format_block`, que ya pone el
+espacio delante de `{` (`open_brace`). Todos los demás bloques escriben su operador sin espacio y
+dejan el espacio a `format_block`.
+
+**Por qué nada lo veía.** El resultado es idempotente: formatear `>>|  {` vuelve a dar `>>|  {`, y
+eso es lo que miran las propiedades de `zyquality/fmt/`. ZyFmtCheck sólo compara sus propias
+reglas, y ningún golden guarda un programa formateado con `>>|`. Una salida mal formada y estable
+pasa todas esas comprobaciones.
+
+### Corrección (2026-11-22)
+
+`self.output.write(">>|")`, sin el espacio, en `crates/zymbol-formatter/src/visitor.rs`.
+
+---
+
+## GLB-154 — Liberar un valor anidado millones de niveles desbordaba la pila
+
+**Estado:** **corregido 2026-12-16** (v0.0.12) — sin decisión que tomar. Sujeto por
+`a_deep_array_is_released_without_recursion` y `a_deep_dictionary_is_released_without_recursion`
+en `crates/zymbol-common/src/nest.rs`, y por `tests/deep_release.rs` de `zymbol-vm` y de
+`zymbol-interpreter`, que construyen y liberan un millón de niveles en un hilo con 256 KiB de pila
+**Encontrado por:** las sondas de memoria de D-35 en la Raspberry Pi, el 2026-12-15
+(`a = [a, a, a, a]` en `@ { }`, capturado como `##Memory`, abortaba después al liberar)
+**Motores:** zyvm y zytw; zyjs y zymbol_vm.js no, porque su recolector no recurre
+
+```zymbol
+a = [1]
+n = 0
+@ 10000000 { a = [a]
+              n = n + 1 }
+>> "built " n ¶
+```
+
+| motor | daba | da |
+|---|---|---|
+| zyvm | `built 10000000` y, al terminar, `fatal runtime error: stack overflow, aborting`, estado 134 | `built 10000000`, estado 0 |
+| zytw | lo mismo a los 40 000 000 niveles | `built 40000000`, estado 0 |
+
+Con `d = #(k: d)` o `t = (t, 1)` pasaba igual en la VM. No hace falta presión de memoria: diez
+millones de niveles caben en unos cientos de MiB. La liberación derivada de Rust baja un marco de
+pila por nivel —`Rc` → `Vec<Value>` → `Value` → `Rc`…—, y la pila del programa (64 MiB) se acaba
+mucho antes que la memoria.
+
+**Por qué nada lo veía.** Ningún programa del corpus anida más de unas decenas de niveles, y el
+aborto llega después de la última salida: el texto impreso coincide y sólo cambia el estado.
+
+### Corrección (2026-12-16)
+
+El contenido de las colecciones es ahora `zymbol_common::Items` (arreglos, tuplas, capturas) y
+`zymbol_common::Dict` (diccionarios), envoltorios de `Vec` e `IndexMap` con un `Drop` propio.
+Cuentan por hilo cuántas liberaciones de colecciones hay en curso; hasta 256 la liberación es la
+derivada, y más allá los elementos que son el último dueño de una colección se sacan a una lista y
+se vacían uno a uno, de modo que ninguna liberación desciende. Poner el `Drop` sobre `Value`
+habría roto 109 sitios que mueven campos fuera de un valor (38 en la VM, 71 en el TW); el
+envoltorio sólo tocó los constructores. Una primera versión miraba cada elemento al liberar y
+costaba un 2 % de instrucciones a la VM en `zyquality/bench/`; con el contador por colección, el
+coste quedó entre 0 y +0,3 % (callgrind, mediana de tres por la semilla aleatoria del hash).
+
+## GLB-155 — `zymbol-lsp` no terminaba con `exit`: cada `zyq suite` dejaba dos servidores vivos
+
+**Estado:** **corregido 2026-12-16** (v0.0.12) — sin decisión que tomar. Sujeto por
+`crates/zymbol-lsp/tests/initialize_smoke.rs`: `exit_ends_the_server_with_the_pipe_still_open`
+(un cliente que no ofrece nada, `shutdown` y `exit` sin cerrar stdin: el servidor termina con 0),
+`exit_without_shutdown_is_code_1` e `initialize_handshake_over_stdio` (un cliente como VS Code
+sigue recibiendo el registro del vigilante de ficheros)
+**Encontrado por:** el conteo de procesos tras `zyq suite`, el 2026-12-15: 58 `zymbol-lsp`
+huérfanos en la x86, colgados de `systemd --user`; el 2026-12-16 eran 64, el más viejo de 23 días
+**Motores:** el servidor de lenguaje (`zymbol-lsp` y `zymbol lsp --stdio`); ningún motor de ejecución
+
+Un cliente que anuncia `capabilities: {}`, manda `initialize`, `initialized`, `shutdown` y `exit`,
+y deja su extremo de la tubería abierto —lo que el protocolo permite—:
+
+| servidor | daba | da |
+|---|---|---|
+| `zymbol-lsp` | seguía vivo, para siempre | termina, estado 0 |
+| ídem, `exit` sin `shutdown` | seguía vivo | termina, estado 1 |
+| ídem, sin `initialized` | seguía vivo hasta que el cliente cerraba stdin | termina con `exit` |
+
+Eran dos defectos que se sumaban:
+
+1. **`initialized` esperaba una respuesta que nunca llega.** Registraba el vigilante de ficheros
+   (`client/registerCapability`) y esperaba la respuesta del cliente sin mirar si el cliente
+   ofrecía registro dinámico (`workspace.didChangeWatchedFiles.dynamicRegistration`). Un cliente
+   que no lo ofrece no responde; el manejador quedaba colgado y, detrás de él, el `exit`.
+2. **tower-lsp 0.20 sólo ve el `exit` al leer el mensaje siguiente.** Marca el servicio como
+   terminado, pero su bucle de lectura está parado en stdin hasta que llega otro mensaje o el
+   cliente cierra la tubería; y al soltar el runtime, tokio espera al hilo bloqueado en esa lectura.
+
+**Por qué nada lo veía.** Los dos arneses que lanzan el servidor (`zyquality/lsp/lsp_parity.py` y
+`web/tests/test_lookalike.mjs`) pasaban: comparaban diagnósticos, y lo que dejaban detrás no era
+asunto de nadie. La prueba de humo de Rust respondía al registro y cerraba stdin antes de esperar,
+es decir, codificaba el rodeo: su comentario decía que había que cerrar la tubería «para que el
+`exit` surta efecto». Y VS Code, que sí ofrece registro dinámico y cierra la tubería, nunca lo
+sufría. Un huérfano además retenía el binario: `scp` no podía sobrescribirlo en la Raspberry Pi.
+
+### Corrección (2026-12-16)
+
+El vigilante se registra sólo si el cliente dice aceptarlo. Un envoltorio de `tower::Service`
+(`ExitWatch`) avisa a `run()` cuando pasa un `exit`, y `run()` —que ya no vuelve— termina el
+proceso: 0 tras `shutdown`, 1 sin él, como pide el protocolo. Los dos arneses cierran como manda el
+protocolo (`shutdown`, su respuesta, `exit`, cerrar la tubería) y matan al servidor si a los 5 s
+sigue ahí. Tras una `zyq suite` completa quedan 0 procesos; antes, 2 por corrida.
+
+## GLB-156 — Leer entero un archivo mayor que el límite terminaba el proceso dentro de `!?`
+
+**Estado:** **corregido 2026-12-17** (v0.0.12) — sin decisión que tomar: D-35 ya prometía un
+`##Memory` que `!?` captura. Sujeto por `a_file_larger_than_the_limit_is_caught_before_it_is_read`
+en `crates/zymbol-cli/tests/cli_memory.rs` (un archivo disperso de 1 GiB bajo `--max-memory 256MiB`,
+los dos motores) y por la sonda `p9_read_huge.zy` de `zyquality/stress/` (grupos `files` y `cgroup`)
+**Encontrado por:** las sondas de lectura de archivos grandes del 2026-12-17, pedidas por el autor
+para GAP-ZET-002 (ZyETL: no hay lectura incremental)
+**Motores:** zyvm y zytw; los del navegador leen de un sistema de archivos virtual en memoria
+
+```zymbol
+<# std/io => io
+>< args
+!? { t = io::read(args[1])
+     >> "read " t$# ¶ } :! { >> "caught: " _err ¶ }
+>> "after" ¶
+```
+
+Con un archivo de 1 GiB o de 4 GiB, dentro de un cgroup de 1 GiB:
+
+| motor | daba | da |
+|---|---|---|
+| zyvm, zytw | `error: out of memory: 3.9 GiB more would pass the program's limit of 1 GiB — stopped`, estado 1; ni `caught:` ni `after` | `caught: ##Memory(out of memory: 3.9 GiB more would leave 0 B of the program's limit of 1 GiB)` y `after`, estado 0 |
+
+`io::read_bytes` igual, y además pedía el doble del archivo: el `Vec<u8>` leído y el texto de un
+`Char` por byte, construido sin conocer su tamaño. Uno de 256 MiB no cabía en 1 GiB.
+
+**Por qué.** `std::fs::read_to_string` pide de una vez todo el tamaño del archivo. Una petición que
+por sí sola pasa la pared sólo se puede rechazar desde el asignador, y desde ahí lo único posible es
+terminar el proceso. `$*` ya preguntaba el tamaño antes de pedir la memoria (`memory::admit`) y por
+eso daba un `##Memory` capturable; la lectura de un archivo, cuyo tamaño también se conoce antes, no.
+
+### Corrección (2026-12-17)
+
+`zymbol_common::filepart::admit_whole` pregunta el tamaño del archivo antes de leerlo, en los dos
+motores. `text_of_bytes` dimensiona el texto antes de construirlo y, si el archivo es ASCII, se
+queda con el búfer leído sin copiarlo: `read_bytes` de un CSV ASCII de 256 MiB ocupa ×1,03 del
+archivo, y uno con `ñ` sigue en ×2,1 (el búfer y el texto a la vez), pero ya cabe en 1 GiB. Un
+archivo mayor que la memoria no se lee entero sino por partes (D-36).
+
+## GLB-157 — Dentro de un cgroup, el kernel mataba el programa antes que el vigilante
+
+**Estado:** **corregido 2026-12-17** (v0.0.12) — sin decisión que tomar. Sujeto por
+`a_small_own_wall_keeps_a_band_two_readings_wide` y `max_itself_is_never_crossed` en
+`crates/zymbol-common/src/memory.rs`, y por la sonda `p11_file_lines.zy` del grupo `cgroup` de
+`zyquality/stress/` (un archivo de 256 MiB escrito, leído y cortado en líneas dentro de un cgroup de
+1 GiB: el binario anterior muere por SIGKILL, el actual lo captura; `oom_kills` tiene que ser 0)
+**Encontrado por:** las mismas sondas del 2026-12-17; el escritorio del autor mostró «Aplicación
+detenida: la memoria del dispositivo está casi llena» por cada una
+**Motores:** zyvm y zytw
+
+```zymbol
+<# std/io => io
+>< args
+!? { t = io::read(args[1])
+     ls = t $/ "\n"
+     >> "lines " ls$# ¶ } :! { >> "caught: " _err ¶ }
+>> "after" ¶
+```
+
+Con un CSV de 256 MiB y `systemd-run --user --scope -p MemoryMax=1G -p MemorySwapMax=0`:
+
+| motor | daba | da |
+|---|---|---|
+| zyvm, zytw | nada en la salida; SIGKILL del kernel (`oom-kill` en el registro de systemd), estado −9 | `caught: ##Memory(out of memory: 125 MiB of the program's limit of 1 GiB is left)`, `after` |
+
+**Por qué.** La pared propia del programa (un cgroup, `--max-memory`, `ulimit`) tenía margen duro
+0: sólo rechazaba la petición que por sí sola no cabía. El vigilante lee el sistema cada 16 MiB
+pedidos, y entre dos lecturas las peticiones pequeñas llegaban a `memory.max`: el kernel no espera
+a la lectura siguiente. Hace falta que al cgroup se le cobre algo además del programa —el archivo
+recién leído o escrito—: un texto del mismo tamaño construido en memoria no lo reproduce, y se
+detenía limpio. Lo que ocupa un programa crece además más deprisa que lo
+que pide cuando los bloques son pequeños, porque el asignador redondea cada uno. Con `--max-memory`
+el vigilante es la pared y no hay kernel que llegue antes, así que ahí paraba limpio, con estado 1.
+
+**Comprobado, no supuesto.** Se compiló el código anterior con **sólo** el margen y se repitió el
+caso dos veces en cada motor: el binario anterior murió las cuatro veces por SIGKILL (estado −9);
+con el margen, las cuatro terminaron en una parada limpia, estado 1 y el mensaje de Zymbol. Lo que
+la vuelve capturable es GLB-158.
+
+### Corrección (2026-12-17)
+
+La pared propia tiene un margen duro de dos lecturas (32 MiB, nunca más de un cuarto del límite), y
+la banda blanda empieza encima de él y mide al menos cuatro lecturas: para 1 GiB, duro a 32 MiB y
+blando a 160; para 256 MiB, a 32 y 96. Las cuatro lecturas salieron de la prueba de GLB-158 bajo
+`--max-memory 256MiB`: con dos, el TW cortando líneas pidió de una vez los 32 MiB del arreglo de
+partes, saltó la banda entera y se detuvo en la línea dura. La parada dentro del margen dice ahora
+lo que queda y cuál es el margen (`… would leave 20 MiB of the program's limit of 1 GiB, under its
+margin of 32 MiB — stopped`); la de una petición que de verdad pasa el límite sigue diciendo
+`would pass`. `zymbol-design/MEMORY_LIMITS.md` M-3 lo recoge.
+
+## GLB-158 — Una sola operación que construye millones de valores no dejaba lanzar el `##Memory`
+
+**Estado:** **corregido 2026-12-17** (v0.0.12) para `$/`, sus formas fusionadas de la VM e
+`io::read_lines`; el resto de operaciones nativas no se ha auditado (`MEMORY_LIMITS.md` § 4).
+Sujeto por `cutting_a_text_into_lines_is_caught_inside_the_cut` en
+`crates/zymbol-cli/tests/cli_memory.rs` y por la sonda `p10_split_lines.zy` de `zyquality/stress/`
+**Encontrado por:** las mismas sondas del 2026-12-17
+**Motores:** zyvm y zytw
+
+El programa de GLB-157 con `--max-memory 1GiB` en lugar del cgroup:
+
+| motor | daba | da |
+|---|---|---|
+| zyvm | `error: out of memory: 36 B more would pass the program's limit of 1 GiB — stopped`, estado 1 | `caught: ##Memory(out of memory: 120 MiB of the program's limit of 1 GiB is left)`, `after` |
+| zytw | lo mismo con `64 B` | `caught: ##Memory(… 55 MiB …)`, `after` |
+
+Y contra la pared del sistema (una reserva que deja 1 GiB por encima), el corte cruzaba la línea
+blanda sin que nadie lo dijera: el programa imprimía `lines 7080001` y `after`. Ahora da su
+`##Memory`.
+
+**Por qué.** Los motores lanzan el `##Memory` pendiente en cada llamada y en cada vuelta de bucle.
+`$/` es una sola operación nativa que hace siete millones de peticiones sin llamada ni vuelta de
+bucle en medio: cruzaba la línea blanda y seguía hasta la dura, donde ya no se captura nada.
+
+### Corrección (2026-12-17)
+
+`zymbol_common::memory::within(n)` mira cada 1024 valores si hay un `##Memory` pendiente y, si lo
+hay, la operación lo devuelve y suelta lo que había construido. Lo usan `$/` en los dos motores,
+`StrSplitMap`, `StrSplitFilter` y `StrSplitReduce` en la VM (también en los resultados que
+acumulan), e `io::read_lines`.
+
+## GLB-159 — Dentro de un cgroup, el vigilante contaba como espacio la caché sucia de un archivo recién escrito
+
+**Estado:** **corregido 2026-12-18** (v0.0.12) — sin decisión que tomar: la regla de M-1 (la caché
+inactiva se recupera antes de matar) no cambia; se acredita sólo la parte que de verdad se puede
+recuperar. Sujeto por `only_clean_cache_the_group_holds_is_room` en
+`crates/zymbol-host/src/memory.rs` y por el grupo `cgroup` de `zyquality/stress/` en los runners de
+GitHub (trabajo `trace` de `interpreter/.github/workflows/stress.yml`)
+**Encontrado por:** la batería de D-35 en los runners de GitHub, la noche del 2026-12-17 al 18, a
+pedido del autor
+**Motores:** zyvm y zytw
+
+La sonda `p11_file_lines.zy` de GLB-157 —un archivo de 256 MiB escrito, leído enseguida y cortado
+en líneas dentro de un cgroup de 1 GiB (`MemoryMax=1G`, `MemorySwapMax=0`)—, que en la estación de
+trabajo se capturaba:
+
+| dónde | daba | da |
+|---|---|---|
+| runners Linux x86_64 y aarch64, glibc y musl, la batería completa | SIGKILL del kernel (`oom_kills=1`) en 8 muestras de 8 (la VM en 7, el TW en 1) | |
+| el grupo `cgroup` solo, cinco rondas en cada arquitectura | SIGKILL de la VM 10 de 10 | `caught: ##Memory(…)` en 6 rondas de 6, ambos motores, `oom_kills=0` |
+| p11 sin leer `memory.stat` desde fuera | SIGKILL 10 de 10 | `caught: ##Memory(out of memory: the next step, 512 MiB more, would leave 0 B of the program's limit of 1 GiB)` 8 de 8 |
+
+**Por qué.** La pared de un cgroup se calculaba como `memory.max − (memory.current −
+inactive_file)`: la caché inactiva se recupera antes de matar. Pero una página escrita y todavía
+no bajada a disco (`file_dirty`, `file_writeback`) también es caché inactiva, y no se puede
+recuperar hasta que el disco la tiene. p11 lee el archivo justo después de escribirlo: sus 256 MiB
+de caché siguen sucios, el vigilante los cuenta como espacio, el corte en líneas crece hasta
+ocuparlos, y el kernel, que no puede soltarlos a tiempo, mata.
+
+**Comprobado, no supuesto** (`zyquality/stress/trace.py`, que corre la sonda en un scope propio y
+lee el cgroup cada 20 ms; `p11c`, que deja una marca tras cada etapa):
+
+- La muerte llega después de `stage_3_read`: en el corte, no al escribir.
+- Leyendo `memory.stat` cada 20 ms desde fuera, p11 se capturó 28 veces de 28; leyendo sólo
+  `memory.current`, murió 10 de 10. Lo que cambia no es lo que ve el vigilante sino el ritmo: con
+  esas lecturas el programa tarda el doble (1,3–2,0 s frente a 0,5–0,7 s), lo bastante para que el
+  kernel baje el archivo a disco. Con `sync` entre escribir y leer (`p11b`) se capturó siempre.
+- **Una primera corrección no bastó** (`7c39d00`): suponía que `memory.stat` llegaba desactualizado
+  y acotaba la caché acreditada por `memory.current` menos la memoria residente del programa. En
+  los runners, el grupo `cgroup` siguió matando p11 en las seis rondas. La cota se queda, porque es
+  cierta; no era la causa.
+
+### Corrección (2026-12-18, `2e8eea4`)
+
+Se acredita sólo la caché inactiva **limpia** —`inactive_file − file_dirty − file_writeback`—, y
+nunca más de lo que `memory.current` tiene además de la memoria residente del propio programa
+(`/proc/self/statm`). Un programa que lee muchos archivos sigue teniendo su caché como espacio; uno
+que acaba de escribir uno grande no cuenta como espacio lo que todavía no está en disco.
+`zymbol-design/MEMORY_LIMITS.md` M-1 lo recoge.
+
+## GLB-160 — En macOS, la pared del sistema no detiene a un programa que crece
+
+**Estado:** **corregido 2026-12-19** (v0.0.12) — la opción C (D-38 en
+`interpreter/ROADMAP_V0012_ES.md`), decidida el 2026-12-18 y completada el mismo día con la
+capacidad del compresor; confirmada en los runners de macOS (corrida 50481947979)
+**Encontrado por:** la batería de D-35 en los runners macOS arm64 de GitHub (`macos-15`, 7 GiB de
+RAM), la noche del 2026-12-17 al 18, a pedido del autor
+**Motores:** zyvm y zytw (el lector de macOS de `zymbol-host`)
+
+Un grupo de `zyquality/stress/` por runner (`stress.yml`, trabajo `macos`):
+
+| grupo | resultado |
+|---|---|
+| `defaults` | p1, p2, p3, p6 capturados; **p5 matado por el sistema** a los 67 s con la swap crecida 5,3 GB; **p7 sin detener** hasta el tope de 300 s, con la swap crecida **21,8 GB**; **p8 matado por el sistema** a los 27 s con 5,7 GiB «disponibles» |
+| `engines` | p3 capturado; p5 del TW matado (swap +6,2 GB); p7 del TW sin detener |
+| `swap`, `reserve0`, `max` | p7 sin detener (swap hasta +21,7 GB); p8 matado por el sistema |
+| `concurrent` | 8, 16 y 8 sin reserva: **ninguna de 32 copias capturada**, todas al tope, swap +21,8 GB |
+| `doubling` | **el runner perdió la comunicación** («The hosted runner lost communication with the server»): ocho programas duplicándose a la vez lo tumbaron. La corrida completa de la batería en un solo runner también lo perdió, tras 2 h 07 min |
+| `files`, `deep`, `admin` | todo capturado o terminado: una petición grande sola se prevé, y **la pared propia** (`max`, `--max-memory`) funciona |
+
+**Por qué.** El lector de macOS lee lo disponible como `kern.memorystatus_level × hw.memsize`
+(M-1). En los runners ese nivel no bajó nunca de un tercio de la memoria (2,2–2,4 GiB «disponibles»
+como mínimo, contra una reserva de 716 MiB): macOS mantiene el nivel comprimiendo páginas y
+haciendo crecer la swap en disco, que no tiene tope. Es el mismo mecanismo que en Linux llevó a
+descontar la swap que paga el sistema (M-1, 2026-12-16), regla que `MEMORY_LIMITS.md` § 4 ya
+decía no aplicada en macOS ni Windows. Y el sistema mata (p8: bloques de texto muy comprimibles)
+cuando el compresor se llena, con el nivel todavía alto.
+
+| Opción | Qué es | Contra |
+|---|---|---|
+| A | Aplicar en macOS la regla que ya rige en Linux: descontar lo que la swap del sistema creció en la racha en curso (`vm.swapusage`, por `sysctlbyname` sin asignar) | no ve al compresor: p8 y p5 seguirían muriendo |
+| B | Leer la presión que el propio macOS usa para matar: `kern.memorystatus_vm_pressure_level` (normal, aviso, crítico): `##Memory` en aviso, parada en crítico | una señal de tres valores, no una cantidad: el mensaje no puede decir cuánto queda |
+| **C** (recomendada) | A y B juntas: la swap pagada se descuenta y la presión de aviso dispara el `##Memory` aunque la cantidad parezca alta | dos lecturas más en el vigilante; hay que medirla en el runner antes de darla por buena |
+| D | Para la v0.0.12 alpha, documentarlo como límite conocido de macOS (sólo la pared propia y las peticiones grandes protegen) y construir C en la v0.0.13 | una alpha pública que en macOS no protege la máquina |
+
+Programa de control: `zyquality/stress/probes/p7_random_blocks.zy` con los valores por omisión en
+una Mac de 7 GiB; hoy crece hasta el tope con la swap en +21 GB; con A o C terminaría en `##Memory`.
+
+**Tras la opción C (2026-12-18, corrida 50285283216).** En macOS todos los grupos en verde salvo
+p8 en `defaults`, `swap` y `reserve0`, todavía matado por el sistema: p5 y p7 ya se capturan por
+el aviso de presión, `doubling` 16/16 y `concurrent` 32/32.
+
+**El trazador** (`zyquality/stress/trace_mac.py`, trabajo `trace-macos`, corrida 50297419236)
+dijo por qué. El kernel lo escribe en el registro unificado las tres veces (VM dos, TW una):
+
+```
+memorystatus: {"compressor_exhausted": 1, "zone_map_is_exhausted": 0, "swap_low": 0, "swap_exhausted": 0}
+memorystatus: killing due to "vm-compressor-space-shortage" - compression_ratio=51
+memorystatus: killing largest compressed process zymbol [8195] 42471 MB
+```
+
+p8 escribe bloques de una sola letra, que se comprimen ×51: la RAM no se acaba nunca
+(`memorystatus_level` en 76–81 %, presión 1, «normal», hasta el final). Lo que se llena es el
+compresor, que tiene un tope en **páginas**: `vm.compressor_segment_pages_compressed_limit` =
+2 931 596 páginas de 16 KiB, 45 806 MiB. Las últimas lecturas antes de las dos muertes de la VM
+fueron 44 855 y 44 703 MiB: el **98 %**, el `c_segment_pages_compressed_nearing_limit` de XNU.
+
+**Lo completado (el autor, 2026-12-18: «continuemos con el proceso recomendado»).** El lector de
+macOS lee también lo que le cabe al compresor, `(98 % de vm.compressor_segment_pages_compressed_limit
+− vm.compressor_segment_pages_compressed) × hw.pagesize`, en `Reading.compressor`, y el vigilante
+lo trata como una pared con la banda del sistema (`Cause::Compressor`): `##Memory` bajo la reserva,
+parada bajo la mitad, con mensaje propio («the memory compressor has room for X left, under the
+reserve of Y»). `mem::available()` nunca da más que ese hueco. No es un caso de laboratorio: un
+búfer de bytes en cero (`0x00 $* n`, D-27) se comprime igual de bien.
+
+Programa de control: `zyquality/stress/probes/p8_text_blocks.zy` con los valores por omisión en
+`macos-15`; hoy lo mata jetsam a ~44,9 GB comprimidos; con el hueco del compresor terminaría en
+`##Memory`.
+
+**CORREGIDO (2026-12-19).** Primero el trazador (corrida 50478422279, intérprete `1a35fce`): p8
+capturado las tres veces, VM dos y TW una, con 676–709 MiB de hueco en el compresor; p7 por el
+aviso de presión; ninguna muerte de jetsam en el registro del kernel. Después la batería completa de
+macOS (corrida 50481947979, los diez grupos):
+
+| grupo | resultado |
+|---|---|
+| `defaults` | 7 de 7 capturados, p5, p7 y p8 incluidos; p8 por el compresor («has room for 695 MiB left, under the reserve of 716 MiB») |
+| `engines` | 3 de 3 capturados en el TW, p5 y p7 incluidos |
+| `swap` | swap_p7 y swap_p8 capturados |
+| `reserve0` | r0_p7, r0_tw_p7, r0_swap_p7 capturados; r0_p8 **detenido por el vigilante** en la pared del compresor (estado 1, «— stopped»): sin reserva no hay franja para el `##Memory`, y es lo diseñado |
+| `concurrent` | 32 de 32 capturados |
+| `doubling` | 16 de 16 capturados; el runner ya no se pierde |
+| `files`, `deep`, `max`, `admin` | sin cambios: todo capturado o terminado |
+
+En ningún grupo mató el sistema un proceso (`system_kills=0` en todas las filas), y el veredicto de
+cada grupo es 0 fallidas, 0 conocidas. La puerta de GitHub del mismo commit, en verde.
+
+Queda, fuera de este hallazgo: con la reserva en 0, la parada dice «under half the reserve of 0 B»,
+redacción que comparte con la pared del sistema; el tamaño pedido no cabe y el mensaje debería
+decirlo así, como ya lo dice la pared propia («would pass the program's limit»). **Corregido el
+2026-12-21**: cuando lo pedido es más de lo que hay, la parada dice «15 MiB more does not fit in
+what the system has left — stopped» (o «what the memory compressor has left»), sin nombrar la
+reserva.
