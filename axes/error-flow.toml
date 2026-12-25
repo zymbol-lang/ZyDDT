@@ -27,12 +27,14 @@
 # ── Where Python is an oracle, and where it is not ──────────────────────────
 #
 # CPython's try/except/finally means the same thing as the rule above in every
-# case but two, and those two are where Zymbol decided otherwise on purpose:
+# case but three, and those three are where Zymbol decided otherwise on purpose:
 #
 #   · a `<~` inside `:>` does not return (BUG-ZYB-011: cleanup does not decide
 #     the value) — Python's `return` in `finally` does, and swallows the error;
 #   · an `@!` inside `:>` does not swallow a pending error — Python's `break`
-#     in `finally` does.
+#     in `finally` does;
+#   · a `:>` that fails while an error is leaving does not replace it (D-07,
+#     v0.0.13): the first one is the cause. Python lets the second one out.
 #
 # So those cells carry no oracle, and say why. Every other cell does, written as
 # the same control flow and not as the answer.
@@ -264,9 +266,9 @@ except IndexError:
 """
 
 [[cell]]
-id   = "error-in-finally-replaces-the-pending-one"
-oracle_literal_ok = "the labels are the observable of a path, not a typed answer — see the header"
-what = "a `:>` that fails while an error is pending: the new error is the one that leaves"
+id   = "error-in-finally-keeps-the-pending-one"
+what = "a `:>` that fails while an error is pending: the first one, the cause, is the one that leaves (D-07)"
+# No oracle: Python lets the second one out, and keeps the first as its context.
 src  = """
 !? {
     !? { >> 10 / 0 ¶ } :> {
@@ -279,18 +281,45 @@ src  = """
     >> "index" ¶
 }
 """
-oracle.py = """
-try:
-    try:
-        print(10 // 0)
-    finally:
+
+[[cell]]
+id   = "error-in-finally-keeps-the-clause-error"
+what = "a `:!` that failed and then a `:>` that fails: the clause's error is the one leaving (D-07)"
+src  = """
+!? {
+    !? { >> 10 / 0 ¶ } :! {
         a = [1]
-        print(a[8])
-except ZeroDivisionError:
-    print("div")
-except IndexError:
-    print("index")
+        >> a[9] ¶
+    } :> { >> 10 / 0 ¶ }
+} :! ##Div {
+    >> "div" ¶
+} :! ##Index {
+    >> "index" ¶
+}
 """
+
+[[cell]]
+id   = "error-in-finally-alone-leaves"
+what = "with nothing leaving, the error of the `:>` is the one that does (D-07)"
+src  = """
+!? {
+    !? { >> "cuerpo" ¶ } :> { >> 10 / 0 ¶ }
+} :! ##Div {
+    >> "div" ¶
+}
+"""
+
+[[cell]]
+id   = "break-in-finally-with-nothing-pending"
+what = "an `@!` inside a `:>` reached with no error: does it leave the loop?"
+# The register VM leaves; the two tree-walkers drop the `@!` and go on. Which one
+# is the rule is the author's to say: the cell only holds the finding.
+src  = """
+@ i:1..3 {
+    !? { >> i ¶ } :> { ? i == 2 { @! } }
+}
+"""
+open_finding = "GLB-164"
 
 [[cell]]
 id   = "caught-inside-finally-keeps-the-pending-one"

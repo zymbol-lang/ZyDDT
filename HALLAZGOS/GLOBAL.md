@@ -11001,3 +11001,81 @@ decirlo así, como ya lo dice la pared propia («would pass the program's limit�
 2026-12-21**: cuando lo pedido es más de lo que hay, la parada dice «15 MiB more does not fit in
 what the system has left — stopped» (o «what the memory compressor has left»), sin nombrar la
 reserva.
+
+## GLB-161 — Un `>>` sin `¶` no terminaba ante `!?`, `\`, `:=`, `@!`, `@>`, `><` ni `#०९#`
+
+**Estado:** **CORREGIDO 2026-12-25** — sin decisión que tomar: ninguno de esos signos puede empezar una expresión, así
+que todo programa que cambia era antes un error de sintaxis
+**Encontrado por:** los oráculos de ZEBOL, con `!?` (2026-12-24); los otros seis, al recorrer la lista
+**Motores:** los cuatro
+
+```zymbol
+>> "a"
+!? { >> "b" ¶ } :! { }
+```
+
+Un salto de línea no termina un `>>` (2026-09-25): lo termina `¶`, `\\`, `}`, `;`, otro `>>` o lo que empieza una
+sentencia. Esa última lista estaba escrita a mano en los dos analizadores y le faltaban siete entradas; cada una se leía
+como otro elemento de la salida: `expected expression, found '!?'`.
+
+Lo sujeta `zyquality/corpus/output/12_statement_after_output.zy`.
+
+## GLB-162 — `#.N` redondeaba el valor binario y no lo que se ve escrito
+
+**Estado:** **CORREGIDO 2026-12-25** — decisión D-06 de la v0.0.13
+**Encontrado por:** los oráculos de ZEBOL (2026-12-24)
+**Motores:** los cuatro, y `zymbol.js` además divergía
+
+| | v0.0.12 | ahora |
+|---|---|---|
+| `#.2\|1.005\|` | `1` | `1.01` |
+| `#.2\|0.285\|` | `0.28` | `0.29` |
+| `#.2\|2.675\|` | `2.68`, y `2.67` en `zymbol.js` | `2.68` |
+| `#.400\|1.5\|` | infinito entre infinito | `1.5` |
+
+La regla vive en `zymbol_common::num::round_written` y en `roundWritten` (`web/src/zymbol/vm/format.js`): redondea las
+cifras más cortas que vuelven a leerse como el mismo número, que son las que escribe `>>`, con la mitad alejándose del
+cero. `#,.N` la sigue, porque es el mismo redondeo con separadores.
+
+**Queda, sin decidir:** `#!N` trunca el valor binario (`#!2|0.29|` es `0.28`, igual en los cuatro) y `#^.N` redondea la
+mitad exacta al par, a propósito (BUG-VMJS-001: `#^.1|1.25|` es `1.2e0`). D-06 no los nombra.
+
+Lo sujetan `zyquality/corpus/casts/round_reads_what_is_written.zy` y las pruebas de `num.rs`.
+
+## GLB-163 — Un error en `:>` tapaba el que ya estaba saliendo
+
+**Estado:** **CORREGIDO 2026-12-25** — decisión D-07 de la v0.0.13, que cambia la regla anterior
+**Encontrado por:** los oráculos de ZEBOL (2026-12-24)
+**Motores:** los cuatro
+
+```zymbol
+!? {
+    !? { >> 10 / 0 ¶ } :> { a = [1]  >> a[9] ¶ }
+} :! { >> _err ¶ }
+```
+
+Salía `##Index`, el fallo de la limpieza; ahora sale `##Div`, la causa, con la línea donde ocurrió. Si no salía ningún
+error, sale el de la limpieza, como antes. En las VM es una instrucción nueva, `TryCause`.
+
+Lo sujetan tres celdas `error-in-finally-…` de `error-flow` y
+`zyquality/corpus/errors/catchable/finally_no_tapa_la_causa.zy`.
+
+## GLB-164 — `@!` dentro de un `:>` sin error pendiente: la VM sale del bucle y el tree-walker no
+
+**Estado:** abierto — pide decisión del autor
+**Encontrado por:** la sonda de D-07, el 2026-12-25; ya estaba en la v0.0.12
+**Motores:** divergen: `zyvm` y `zyjsvm` salen; `zytw` y `zyjs` descartan el `@!`
+
+```zymbol
+@ i:1..3 {
+    !? { >> i ¶ } :> { ? i == 2 { @! } }
+}
+```
+
+| Motor | Escribe |
+|---|---|
+| `zyvm`, `zyjsvm` | `1 2` |
+| `zytw`, `zyjs` | `1 2 3` |
+
+La regla escrita cubre dos casos vecinos y no éste: un `<~` dentro de `:>` se descarta (BUG-ZYB-011), y un `@!` con un
+error pendiente no se lo traga. Lo declara como deuda la celda `error-flow/break-in-finally-with-nothing-pending`.

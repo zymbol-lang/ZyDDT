@@ -2189,3 +2189,18 @@ dos lados de nuevo en un texto nuevo: el texto entero en cada vuelta. Con `"x"` 
 `growth/concat-local` añade `"x"`, un `String`. Ningún caso de coste añadía un carácter, que es lo que hace un
 programa que construye bytes desde D-22.
 
+## ZYVM-035 — `t$+ "ab"` sobre un texto lo copiaba entero cada vez
+
+**Estado:** **corregido 2026-12-25** — sin decisión que tomar: el resultado es el mismo texto
+**Encontrado por:** los oráculos de ZEBOL (2026-12-24)
+**Motores:** `zyvm`. `zytw` ya era lineal
+
+| añadidos | antes | después |
+|---:|---:|---:|
+| 20 000 | 1 203 MB pedidos | — |
+| 40 000 | — | 4,6 MB pedidos |
+
+`ArrayPush` clonaba el texto antes de ampliarlo, y con dos dueños el búfer no se puede reutilizar. Es el mismo caso que
+ZYVM-023 y ZYVM-034, por la otra forma de añadir. `--count` decía `copied=0`: ese contador no ve las copias de texto.
+
+Lo sujeta el caso de coste `growth/append-text`.
