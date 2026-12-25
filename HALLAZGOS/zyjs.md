@@ -4001,3 +4001,19 @@ JavaScript. Lo mismo en la forma con `°` y en la unión por comas.
 `growth/concat-local` mide a `zyjs` con `n = 20 000`, donde la copia todavía no domina. Sube a
 200 000 con este hallazgo.
 
+## ZYJS-078 — `#,` cortaba a tres decimales y escribía `-0`
+
+**Estado:** **corregido 2026-12-25** — sin decisión que tomar: los otros tres motores ya coincidían
+**Encontrado por:** 1 500 números al azar por los cuatro motores, al construir D-08
+**Motores:** sólo `zyjs`
+
+| | los otros tres | `zyjs` antes |
+|---|---|---|
+| `#,\|1234.56789\|` | `1,234.56789` | `1,234.568` |
+| `#,.0\|-0.345\|` | `0` | `-0` |
+
+Usaba `toLocaleString`, cuyo máximo por omisión son tres decimales. Ahora usa `fmtThousands`, la misma función que la VM
+del navegador. De paso, `#,|1e21|` daba el tope de i64 en los otros tres (`9,223,372,036,854,775,807`): ahora escribe el
+número en los cuatro.
+
+Lo sujeta `zyquality/corpus/casts/round_reads_what_is_written.zy`.

@@ -11037,8 +11037,8 @@ La regla vive en `zymbol_common::num::round_written` y en `roundWritten` (`web/s
 cifras más cortas que vuelven a leerse como el mismo número, que son las que escribe `>>`, con la mitad alejándose del
 cero. `#,.N` la sigue, porque es el mismo redondeo con separadores.
 
-**Queda, sin decidir:** `#!N` trunca el valor binario (`#!2|0.29|` es `0.28`, igual en los cuatro) y `#^.N` redondea la
-mitad exacta al par, a propósito (BUG-VMJS-001: `#^.1|1.25|` es `1.2e0`). D-06 no los nombra.
+**Lo mismo en `#!N` y `#^.N`** (D-08 y D-09, el mismo día): `#!2|0.29|` era `0.28` en los cuatro, porque `0.29 × 100` es
+`28.999…`, y ahora es `0.29`; `#^.1|1.25|` era `1.2e0`, la mitad al par, y ahora es `1.3e0`.
 
 Lo sujetan `zyquality/corpus/casts/round_reads_what_is_written.zy` y las pruebas de `num.rs`.
 
@@ -11062,7 +11062,7 @@ Lo sujetan tres celdas `error-in-finally-…` de `error-flow` y
 
 ## GLB-164 — `@!` dentro de un `:>` sin error pendiente: la VM sale del bucle y el tree-walker no
 
-**Estado:** abierto — pide decisión del autor
+**Estado:** **CORREGIDO 2026-12-25** — decisión D-10 de la v0.0.13: con nada saliendo, el salto cuenta
 **Encontrado por:** la sonda de D-07, el 2026-12-25; ya estaba en la v0.0.12
 **Motores:** divergen: `zyvm` y `zyjsvm` salen; `zytw` y `zyjs` descartan el `@!`
 
@@ -11077,5 +11077,11 @@ Lo sujetan tres celdas `error-in-finally-…` de `error-flow` y
 | `zyvm`, `zyjsvm` | `1 2` |
 | `zytw`, `zyjs` | `1 2 3` |
 
-La regla escrita cubre dos casos vecinos y no éste: un `<~` dentro de `:>` se descarta (BUG-ZYB-011), y un `@!` con un
-error pendiente no se lo traga. Lo declara como deuda la celda `error-flow/break-in-finally-with-nothing-pending`.
+La regla escrita cubría dos casos vecinos y no éste: un `<~` dentro de `:>` se descarta (BUG-ZYB-011), y un `@!` con un
+error pendiente no se lo traga.
+
+Al construirlo salió la otra mitad, y ahí la equivocada era la VM: con un `<~ 5` saliendo, un `@!` en el `:>` se lo
+tragaba y la función devolvía otra cosa. Queda una sola regla, la de D-07: **un `:>` nunca sustituye lo que ya estaba
+saliendo** —un error, un retorno o un salto—; si no salía nada, su `@!` o su `@>` cuentan.
+
+Lo sujetan `zyquality/corpus/errors/catchable/finally_salto.zy` y tres celdas `break-in-finally-…` de `error-flow`.
