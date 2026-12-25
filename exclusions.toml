@@ -125,3 +125,9 @@ match   = "runtime-std-proc/*"
 engines = ["zyjs"]
 tag     = "PROCESS"
 reason  = "std/proc starts another program; a browser cannot"
+
+[[rule]]
+match   = "runtime-std-web/*"
+engines = ["zyjs"]
+tag     = "SERVER"
+reason  = "std/web listens for connections; a page cannot"

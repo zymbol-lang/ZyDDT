@@ -1,0 +1,448 @@
+# The runtime-std-web axis — std/web (D-04 and D-20..D-23 of v0.0.13,
+# zymbol-design/WEB_SERVICES.md).
+#
+#   RAISED  a mistake of the program: a wrong type, a port, a wait or a status
+#           out of range, a header it may not write. `<id>` + `<id>-met`.
+#   SOFT    outside the program: it cannot listen there, no server has the name,
+#           the request is not waiting. A ##Network VALUE, tested with `$!`.
+#
+# What a client gets is asked over sockets, in `zymbol-cli/tests/cli_web.rs`: a
+# cell has no client. zyjs is excluded with SERVER: a page cannot listen.
+
+id      = "runtime-std-web"
+what    = "std/web: its failures — raised for a mistake, soft for what is outside the program"
+engines = ["zytw", "zyvm", "zyjs"]
+
+[[cell]]
+id     = "next-gives-unit-in-time"
+expect = "ok"
+what   = "nobody asked within the wait: ##_, not an error"
+src    = """
+<# std/web => w
+_p = w::listen("a", "127.0.0.1", 0)
+>> (w::next("a", 10) == ##_) ¶
+"""
+
+[[cell]]
+id     = "close-frees-the-name-and-the-port"
+expect = "ok"
+what   = "after close, both can be used again"
+src    = """
+<# std/web => w
+p = w::listen("a", "127.0.0.1", 0)
+w::close("a")
+>> (w::listen("a", "127.0.0.1", p) == p) ¶
+"""
+
+[[cell]]
+id     = "listen-name-taken"
+expect = "ok"
+what   = "a server is already named '{}'"
+src    = """
+<# std/web => w
+_p = w::listen("a", "127.0.0.1", 0)
+r2 = w::listen("a", "127.0.0.1", 0)
+>> r2$! " " r2 ¶
+"""
+
+[[cell]]
+id     = "listen-port-taken"
+expect = "ok"
+what   = "cannot listen at {}, port {}: {}"
+src    = """
+<# std/web => w
+p = w::listen("a", "127.0.0.1", 0)
+r2 = w::listen("b", "127.0.0.1", p)
+>> r2$! " " (r2#?)[1] ¶
+"""
+
+[[cell]]
+id     = "next-no-such-name"
+expect = "ok"
+what   = "no server is named '{}'"
+src    = """
+<# std/web => w
+r2 = w::next("a", 0)
+>> r2$! " " r2 ¶
+"""
+
+[[cell]]
+id     = "close-no-such-name"
+expect = "ok"
+what   = "no server is named '{}'"
+src    = """
+<# std/web => w
+r2 = w::close("a")
+>> r2$! " " r2 ¶
+"""
+
+[[cell]]
+id     = "reply-no-such-name"
+expect = "ok"
+what   = "no server is named '{}'"
+src    = """
+<# std/web => w
+r = #(id: 0)
+r2 = w::reply("a", r, 200, "")
+>> r2$! " " r2 ¶
+"""
+
+[[cell]]
+id     = "reply-not-waiting"
+expect = "ok"
+what   = "request {} is not waiting for an answer"
+src    = """
+<# std/web => w
+_p = w::listen("a", "127.0.0.1", 0)
+r = #(id: 0)
+r2 = w::reply("a", r, 200, "")
+>> r2$! " " r2 ¶
+"""
+
+[[cell]]
+id     = "body-bytes-not-waiting"
+expect = "ok"
+what   = "request {} is not waiting for an answer"
+src    = """
+<# std/web => w
+_p = w::listen("a", "127.0.0.1", 0)
+r = #(id: 0)
+r2 = w::body_bytes("a", r)
+>> r2$! " " r2 ¶
+"""
+
+[[cell]]
+id     = "listen-wrong-types"
+expect = "error"
+what   = "web::listen: expected (String name, String address, Int port)"
+src    = """
+<# std/web => w
+t(v) {
+    <~ w::listen("a", "127.0.0.1", v)
+}
+>> t("80") ¶
+"""
+
+[[cell]]
+id     = "listen-wrong-types-met"
+expect = "ok"
+what   = "and inside `!?` it is met, with the family the catch received"
+src    = """
+<# std/web => w
+t(v) {
+    <~ w::listen("a", "127.0.0.1", v)
+}
+!? {
+    >> t("80") ¶
+} :! {
+    >> (_err#?)[1] ¶
+}
+"""
+
+[[cell]]
+id     = "listen-port-range"
+expect = "error"
+what   = "web::listen: port {} is out of range"
+src    = """
+<# std/web => w
+t(v) {
+    <~ w::listen("a", "127.0.0.1", v)
+}
+>> t(70000) ¶
+"""
+
+[[cell]]
+id     = "listen-port-range-met"
+expect = "ok"
+what   = "and inside `!?` it is met, with the family the catch received"
+src    = """
+<# std/web => w
+t(v) {
+    <~ w::listen("a", "127.0.0.1", v)
+}
+!? {
+    >> t(70000) ¶
+} :! {
+    >> (_err#?)[1] ¶
+}
+"""
+
+[[cell]]
+id     = "next-wrong-types"
+expect = "error"
+what   = "web::next: expected (String, Int)"
+src    = """
+<# std/web => w
+t(v) {
+    <~ w::next("a", v)
+}
+>> t("1") ¶
+"""
+
+[[cell]]
+id     = "next-wrong-types-met"
+expect = "ok"
+what   = "and inside `!?` it is met, with the family the catch received"
+src    = """
+<# std/web => w
+t(v) {
+    <~ w::next("a", v)
+}
+!? {
+    >> t("1") ¶
+} :! {
+    >> (_err#?)[1] ¶
+}
+"""
+
+[[cell]]
+id     = "next-negative-wait"
+expect = "error"
+what   = "web::next: a wait of {} ms is out of range"
+src    = """
+<# std/web => w
+t(v) {
+    <~ w::next("a", v)
+}
+>> t(-1) ¶
+"""
+
+[[cell]]
+id     = "next-negative-wait-met"
+expect = "ok"
+what   = "and inside `!?` it is met, with the family the catch received"
+src    = """
+<# std/web => w
+t(v) {
+    <~ w::next("a", v)
+}
+!? {
+    >> t(-1) ¶
+} :! {
+    >> (_err#?)[1] ¶
+}
+"""
+
+[[cell]]
+id     = "reply-not-a-request"
+expect = "error"
+what   = "web::reply: expected (String, a request, Int status, String [, headers])"
+src    = """
+<# std/web => w
+t(v) {
+    <~ w::reply("a", v, 200, "")
+}
+>> t(1) ¶
+"""
+
+[[cell]]
+id     = "reply-not-a-request-met"
+expect = "ok"
+what   = "and inside `!?` it is met, with the family the catch received"
+src    = """
+<# std/web => w
+t(v) {
+    <~ w::reply("a", v, 200, "")
+}
+!? {
+    >> t(1) ¶
+} :! {
+    >> (_err#?)[1] ¶
+}
+"""
+
+[[cell]]
+id     = "reply-status-range"
+expect = "error"
+what   = "web::reply: status {} is out of range"
+src    = """
+<# std/web => w
+t(v) {
+    <~ w::reply("a", #(id: 0), v, "")
+}
+>> t(99) ¶
+"""
+
+[[cell]]
+id     = "reply-status-range-met"
+expect = "ok"
+what   = "and inside `!?` it is met, with the family the catch received"
+src    = """
+<# std/web => w
+t(v) {
+    <~ w::reply("a", #(id: 0), v, "")
+}
+!? {
+    >> t(99) ¶
+} :! {
+    >> (_err#?)[1] ¶
+}
+"""
+
+[[cell]]
+id     = "reply-body-of-a-204"
+expect = "error"
+what   = "web::reply: a body is out of range for a {}"
+src    = """
+<# std/web => w
+t(v) {
+    <~ w::reply("a", #(id: 0), v, "x")
+}
+>> t(204) ¶
+"""
+
+[[cell]]
+id     = "reply-body-of-a-204-met"
+expect = "ok"
+what   = "and inside `!?` it is met, with the family the catch received"
+src    = """
+<# std/web => w
+t(v) {
+    <~ w::reply("a", #(id: 0), v, "x")
+}
+!? {
+    >> t(204) ¶
+} :! {
+    >> (_err#?)[1] ¶
+}
+"""
+
+[[cell]]
+id     = "reply-header-name"
+expect = "error"
+what   = "web::reply: '{}' has a Char out of range for the name of a header"
+src    = """
+<# std/web => w
+t(v) {
+    <~ w::reply("a", #(id: 0), 200, "", [(v, "1")])
+}
+>> t("X Y") ¶
+"""
+
+[[cell]]
+id     = "reply-header-name-met"
+expect = "ok"
+what   = "and inside `!?` it is met, with the family the catch received"
+src    = """
+<# std/web => w
+t(v) {
+    <~ w::reply("a", #(id: 0), 200, "", [(v, "1")])
+}
+!? {
+    >> t("X Y") ¶
+} :! {
+    >> (_err#?)[1] ¶
+}
+"""
+
+[[cell]]
+id     = "reply-header-line-break"
+expect = "error"
+what   = "web::reply: the value of '{}' has a Char out of range for a header"
+src    = """
+<# std/web => w
+t(v) {
+    <~ w::reply("a", #(id: 0), 200, "", [("X", v)])
+}
+>> t("1\\nY: 2") ¶
+"""
+
+[[cell]]
+id     = "reply-header-line-break-met"
+expect = "ok"
+what   = "and inside `!?` it is met, with the family the catch received"
+src    = """
+<# std/web => w
+t(v) {
+    <~ w::reply("a", #(id: 0), 200, "", [("X", v)])
+}
+!? {
+    >> t("1\\nY: 2") ¶
+} :! {
+    >> (_err#?)[1] ¶
+}
+"""
+
+[[cell]]
+id     = "reply-header-of-the-server"
+expect = "error"
+what   = "web::reply: the header '{}' is written by the server"
+src    = """
+<# std/web => w
+t(v) {
+    <~ w::reply("a", #(id: 0), 200, "", [(v, "1")])
+}
+>> t("Content-Length") ¶
+"""
+
+[[cell]]
+id     = "reply-header-of-the-server-met"
+expect = "ok"
+what   = "and inside `!?` it is met, with the family the catch received"
+src    = """
+<# std/web => w
+t(v) {
+    <~ w::reply("a", #(id: 0), 200, "", [(v, "1")])
+}
+!? {
+    >> t("Content-Length") ¶
+} :! {
+    >> (_err#?)[1] ¶
+}
+"""
+
+[[cell]]
+id     = "reply-headers-shape"
+expect = "error"
+what   = "web::reply: headers must be an Array of (String, String) tuples"
+src    = """
+<# std/web => w
+t(v) {
+    <~ w::reply("a", #(id: 0), 200, "", v)
+}
+>> t("X: 1") ¶
+"""
+
+[[cell]]
+id     = "reply-headers-shape-met"
+expect = "ok"
+what   = "and inside `!?` it is met, with the family the catch received"
+src    = """
+<# std/web => w
+t(v) {
+    <~ w::reply("a", #(id: 0), 200, "", v)
+}
+!? {
+    >> t("X: 1") ¶
+} :! {
+    >> (_err#?)[1] ¶
+}
+"""
+
+[[cell]]
+id     = "reply-bytes-not-a-byte"
+expect = "error"
+what   = "web::reply_bytes: '{}' is U+{:04X}, out of range for a byte"
+src    = """
+<# std/web => w
+t(v) {
+    <~ w::reply_bytes("a", #(id: 0), 200, v)
+}
+>> t("€") ¶
+"""
+
+[[cell]]
+id     = "reply-bytes-not-a-byte-met"
+expect = "ok"
+what   = "and inside `!?` it is met, with the family the catch received"
+src    = """
+<# std/web => w
+t(v) {
+    <~ w::reply_bytes("a", #(id: 0), 200, v)
+}
+!? {
+    >> t("€") ¶
+} :! {
+    >> (_err#?)[1] ¶
+}
+"""

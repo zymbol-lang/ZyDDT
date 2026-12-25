@@ -11100,3 +11100,37 @@ JavaScript, el par. Sólo pasa desde quince cifras, y por eso el corpus no lo te
 Float; `#^` y `#,` lo siguen. Tras el cambio, 16 500 operaciones al azar salen iguales en los cuatro motores y en Python.
 
 Lo sujetan `zyquality/corpus/arithmetic/20_float_shortest_text.zy` y la celda `arithmetic/int64-true-division`.
+
+
+## GLB-166 — `net::get` contestaba tres cosas distintas según el motor
+
+**Estado:** **CORREGIDO 2026-12-25** — al compartir el código de `std/net`, con D-24 de la v0.0.13
+**Encontrado por:** pedir a los cuatro motores un cuerpo grande, uno que no es UTF-8 y un 404, antes de escribir `net::request`
+**Motores:** divergen: `zytw` y `zyvm` de un lado, `zyjs` y `zyjsvm` del otro; estaba en la v0.0.12
+
+| Lo que contesta el servidor | Rust | Navegador |
+|---|---|---|
+| 12 MB de texto | `##Network(the response body is larger than request limit: 10485760)` | los 12 MB |
+| bytes que no son UTF-8 | `##Network(io: stream did not contain valid UTF-8)` | un texto con `�` en su lugar |
+| 404 | `##Network(http status: 404)` | `##Network(<url>: status code 404)` |
+
+El límite de 10 MiB es el que trae `ureq`, y nadie lo eligió: el de Zymbol es la memoria (D-35 de la v0.0.12). Ahora los
+cuatro dan los 12 MB, `##Network(net::get: the body is not UTF-8 after N valid bytes)` y `##Network(http status: 404)`.
+
+Lo sujetan `zymbol-cli/tests/cli_net_request.rs` y `web/tests/test_net.mjs`, con los mismos textos.
+
+
+## GLB-167 — tras una redirección, `net::get` fallaba a veces
+
+**Estado:** **CORREGIDO 2026-12-25**
+**Encontrado por:** la misma comparación, al repetirla: una de cada pocas veces salía distinta
+**Motores:** `zytw` y `zyvm`; estaba en la v0.0.12
+
+`net::get` de una dirección que redirige, contra un servidor que cierra la conexión tras contestar, daba
+`##Network(io: Peer disconnected)`: 69 veces de 300 con el binario de la v0.0.12. `ureq` guarda la conexión de la primera
+respuesta y hace por ella la segunda petición; si el servidor ya la ha cerrado, falla.
+
+Cada petición de Zymbol lleva su propio agente, así que guardar conexiones sólo servía para esto. Ahora no guarda ninguna:
+300 de 300.
+
+Lo sujeta `a_redirection_does_not_use_a_connection_that_is_closing`, en `zymbol-cli/tests/cli_net_request.rs`.
