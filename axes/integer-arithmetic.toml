@@ -8,7 +8,7 @@
 # 330 of ZyDDT's cells are green by agreement and nothing else, and this is the
 # region where that is least comfortable.
 #
-# So: the same six arithmetic operators, against operand pairs chosen to
+# So: the seven arithmetic operators (`/!` since v0.0.13), against operand pairs chosen to
 # SEPARATE the rules that only differ on negatives, each checked against CPython.
 #
 # ── Writing the oracle was the work ────────────────────────────────────────
@@ -17,7 +17,9 @@
 # writes down which rule is being checked.  The three rules that differ from
 # Python's defaults, all measured on zymbol 0.0.9 before this file existed:
 #
-#   `/`  truncates TOWARD ZERO (DI-06).  `-7 / 3` is `-2`, not `-3`.  Python's
+#   `/`  is a real number, printed as Python prints it except that a whole one
+#        has no `.0` (D-01 of v0.0.13; before it, `/` was what `/!` is now).
+#   `/!` truncates TOWARD ZERO (DI-06).  `-7 /! 3` is `-2`, not `-3`.  Python's
 #        `//` floors, so the oracle uses `math.trunc(a / b)`.
 #   `%`  takes the sign of the DIVIDEND, like C and unlike Python: `-7 % 3` is
 #        `-1` here and `2` there.  `math.fmod` is the one that agrees.
@@ -30,7 +32,7 @@
 # about a program that was correctly refused.
 
 id      = "integer-arithmetic"
-what    = "the six arithmetic operators on integers, against CPython"
+what    = "the seven arithmetic operators on integers, against CPython"
 engines = ["zytw", "zyvm", "zyjs"]
 
 [[dimension]]
@@ -40,6 +42,7 @@ values = [
   { id = "minus", v = "-"  },
   { id = "times", v = "*"  },
   { id = "div",   v = "/"  },
+  { id = "idiv",  v = "/!" },
   { id = "mod",   v = "%"  },
   { id = "pow",   v = "^"  },
 ]
@@ -79,6 +82,9 @@ elif op == "-":
 elif op == "*":
     print(a * b)
 elif op == "/":
+    q = a / b
+    print(int(q) if q == int(q) else q)
+elif op == "/!":
     print(math.trunc(a / b))          # toward zero, not floor
 elif op == "%":
     print(int(math.fmod(a, b)))       # sign of the dividend, not the divisor

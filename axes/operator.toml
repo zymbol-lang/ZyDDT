@@ -54,6 +54,7 @@ values = [
   { id = "minus", v = "-"  },
   { id = "times", v = "*"  },
   { id = "div",   v = "/"  },
+  { id = "idiv",  v = "/!" },
   { id = "mod",   v = "%"  },
   { id = "pow",   v = "^"  },
   { id = "eq",    v = "==" },

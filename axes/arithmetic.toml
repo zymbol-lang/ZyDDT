@@ -29,9 +29,12 @@ print(6 * 7)
 
 [[cell]]
 id   = "integer-division"
-what = "`/` between two integers truncates toward zero (DI-06)"
+what = "`/!` between two integers truncates toward zero (DI-06, D-02 of v0.0.13)"
+# Until v0.0.13 this was `/` itself, which since then always gives a Float (D-01,
+# the cell below).  What follows was written about `/` and holds for `/!`.
+#
 # The first draft of this oracle was `print(7 / 2)` and reported WRONG ANSWER
-# against all three engines, which were right.  Zymbol's `/` between Ints
+# against all three engines, which were right.  the division between Ints
 # truncates toward zero like C and Go (DI-06: `7/2 → 3`, `-5/2 → -2`); Python 3
 # gives a real number and offers `//` separately.
 #
@@ -41,13 +44,46 @@ what = "`/` between two integers truncates toward zero (DI-06)"
 # not a check on the first.  The `-5` case is included because truncation and
 # flooring only differ on negatives — `7/2` alone cannot tell them apart.
 src  = """
->> 7 / 2 ¶
->> (-5) / 2 ¶
+>> 7 /! 2 ¶
+>> (-5) /! 2 ¶
 """
 oracle.py = """
 import math
 print(math.trunc(7 / 2))      # toward zero, not floor
 print(math.trunc(-5 / 2))     # -2, not -3
+"""
+
+[[cell]]
+id   = "true-division"
+what = "`/` between two integers is a real number, as Python's (D-01 of v0.0.13)"
+# `6 / 2` is a Float that prints `3`, so the type is asked for as well: the text
+# alone cannot tell it from an Int.
+src  = """
+>> 7 / 2 ¶
+>> 10 / 3 ¶
+>> (-5) / 2 ¶
+>> (6 / 2)#? ¶
+"""
+oracle.py = """
+print(7 / 2)
+print(10 / 3)
+print(-5 / 2)
+print("(##., 1, 3)")
+"""
+
+[[cell]]
+id   = "integer-division-exact"
+what = "`/!` is exact at the edge of the integer range, where a Float is not"
+src  = """
+>> 9007199254740991 /! 2 ¶
+>> 9007199254740991 /! 3 ¶
+>> 9007199254740990 /! 9007199254740991 ¶
+"""
+oracle.py = """
+m = 2 ** 53 - 1
+print(m // 2)
+print(m // 3)
+print((m - 1) // m)
 """
 
 [[cell]]
