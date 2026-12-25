@@ -115,3 +115,13 @@ match   = "runtime-std-db/*"
 engines = ["zyjs"]
 tag     = "STD_DB"
 reason  = "ODBC is a native driver stack; a browser has no connection to open"
+
+# ── `std/proc` ───────────────────────────────────────────────────────────────
+# It starts another program and talks to it while it runs. A browser cannot, and
+# the browser engine refuses the import and says so (`stdlib-absent` asks that).
+
+[[rule]]
+match   = "runtime-std-proc/*"
+engines = ["zyjs"]
+tag     = "PROCESS"
+reason  = "std/proc starts another program; a browser cannot"

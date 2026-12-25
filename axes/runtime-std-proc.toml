@@ -1,0 +1,402 @@
+# The runtime-std-proc axis — std/proc (D-32 of v0.0.12, zymbol-design/PROCESSES.md).
+#
+# std/proc has both shapes of failure, and each is asked in its own, as std/db:
+#
+#   RAISED  a call that is a mistake of the program: a wrong type, a negative
+#           wait, a Char that is not a byte. `<id>` + `<id>-met`.
+#   SOFT    outside the program: no such program, no process of that name, one
+#           that ended or has nothing left to say. A ##IO VALUE, tested with `$!`.
+#
+# zyjs is excluded with PROCESS: a browser cannot start a program.
+
+id      = "runtime-std-proc"
+what    = "std/proc: what it does, and its failures — raised for a mistake, soft for what is outside the program"
+engines = ["zytw", "zyvm", "zyjs"]
+
+[[cell]]
+id     = "read-gives-nothing-in-time"
+expect = "ok"
+what   = "a read waits what it is told and gives an empty text, not an error"
+src    = """
+<# std/proc => p
+p::start("a", "cat", [])
+b = p::read("a", 10)
+>> (b == "") " " b$! ¶
+"""
+
+[[cell]]
+id     = "wait-gives-unit-while-it-runs"
+expect = "ok"
+what   = "wait answers ##_ while the process runs, and its status once it ended"
+src    = """
+<# std/proc => p
+p::start("a", "cat", [])
+>> (p::wait("a", 10) == ##_) ¶
+p::close_input("a")
+>> p::wait("a", 10000) ¶
+"""
+
+[[cell]]
+id     = "start-no-such-program"
+expect = "ok"
+what   = "proc::start: cannot start '{}': {}"
+src    = """
+<# std/proc => p
+r = p::start("a", "no-such-program-zy", [])
+>> r$! " " r ¶
+"""
+
+[[cell]]
+id     = "start-already-running"
+expect = "ok"
+what   = "process '{}' is already running"
+src    = """
+<# std/proc => p
+p::start("a", "cat", [])
+r = p::start("a", "cat", [])
+>> r$! " " r ¶
+"""
+
+[[cell]]
+id     = "start-ended-name-taken"
+expect = "ok"
+what   = "process '{}' has ended and its name is still taken"
+src    = """
+<# std/proc => p
+p::start("a", "true", [])
+p::wait("a", 10000)
+r = p::start("a", "cat", [])
+>> r$! " " r ¶
+"""
+
+[[cell]]
+id     = "write-no-such-name"
+expect = "ok"
+what   = "no process is named '{}'"
+src    = """
+<# std/proc => p
+r = p::write("a", "x")
+>> r$! " " r ¶
+"""
+
+[[cell]]
+id     = "read-no-such-name"
+expect = "ok"
+what   = "no process is named '{}'"
+src    = """
+<# std/proc => p
+r = p::read("a", 0)
+>> r$! " " r ¶
+"""
+
+[[cell]]
+id     = "read-err-no-such-name"
+expect = "ok"
+what   = "no process is named '{}'"
+src    = """
+<# std/proc => p
+r = p::read_err("a", 0)
+>> r$! " " r ¶
+"""
+
+[[cell]]
+id     = "close-input-no-such-name"
+expect = "ok"
+what   = "no process is named '{}'"
+src    = """
+<# std/proc => p
+r = p::close_input("a")
+>> r$! " " r ¶
+"""
+
+[[cell]]
+id     = "wait-no-such-name"
+expect = "ok"
+what   = "no process is named '{}'"
+src    = """
+<# std/proc => p
+r = p::wait("a", 0)
+>> r$! " " r ¶
+"""
+
+[[cell]]
+id     = "stop-no-such-name"
+expect = "ok"
+what   = "no process is named '{}'"
+src    = """
+<# std/proc => p
+r = p::stop("a")
+>> r$! " " r ¶
+"""
+
+[[cell]]
+id     = "write-after-it-ended"
+expect = "ok"
+what   = "process '{}' is not running"
+src    = """
+<# std/proc => p
+p::start("a", "true", [])
+p::wait("a", 10000)
+r = p::write("a", "x")
+>> r$! " " r ¶
+"""
+
+[[cell]]
+id     = "write-after-close-input"
+expect = "ok"
+what   = "the input of process '{}' was closed"
+src    = """
+<# std/proc => p
+p::start("a", "cat", [])
+p::close_input("a")
+r = p::write("a", "x")
+>> r$! " " r ¶
+"""
+
+[[cell]]
+id     = "read-past-the-end"
+expect = "ok"
+what   = "process '{}' has closed its output"
+src    = """
+<# std/proc => p
+p::start("a", "true", [])
+r = p::read("a", 10000)
+>> r$! " " r ¶
+"""
+
+[[cell]]
+id     = "read-err-past-the-end"
+expect = "ok"
+what   = "process '{}' has closed its error output"
+src    = """
+<# std/proc => p
+p::start("a", "true", [])
+r = p::read_err("a", 10000)
+>> r$! " " r ¶
+"""
+
+[[cell]]
+id     = "start-wrong-types"
+expect = "error"
+what   = "proc::start: expected (String, String, Array of String)"
+src    = """
+<# std/proc => p
+t(v) {
+    <~ p::start("a", "cat", v)
+}
+>> t(1) ¶
+"""
+
+[[cell]]
+id     = "start-wrong-types-met"
+expect = "ok"
+what   = "and inside `!?` it is met, with the family the catch received"
+src    = """
+<# std/proc => p
+t(v) {
+    <~ p::start("a", "cat", v)
+}
+!? {
+    >> t(1) ¶
+} :! {
+    >> (_err#?)[1] ¶
+}
+"""
+
+[[cell]]
+id     = "start-element-not-text"
+expect = "error"
+what   = "proc::start: expected (String, String, Array of String)"
+src    = """
+<# std/proc => p
+t(v) {
+    <~ p::start("a", "cat", [v])
+}
+>> t(1) ¶
+"""
+
+[[cell]]
+id     = "start-element-not-text-met"
+expect = "ok"
+what   = "and inside `!?` it is met, with the family the catch received"
+src    = """
+<# std/proc => p
+t(v) {
+    <~ p::start("a", "cat", [v])
+}
+!? {
+    >> t(1) ¶
+} :! {
+    >> (_err#?)[1] ¶
+}
+"""
+
+[[cell]]
+id     = "write-wrong-types"
+expect = "error"
+what   = "proc::write: expected (String, String)"
+src    = """
+<# std/proc => p
+t(v) {
+    <~ p::write("a", v)
+}
+>> t(1) ¶
+"""
+
+[[cell]]
+id     = "write-wrong-types-met"
+expect = "ok"
+what   = "and inside `!?` it is met, with the family the catch received"
+src    = """
+<# std/proc => p
+t(v) {
+    <~ p::write("a", v)
+}
+!? {
+    >> t(1) ¶
+} :! {
+    >> (_err#?)[1] ¶
+}
+"""
+
+[[cell]]
+id     = "read-wrong-types"
+expect = "error"
+what   = "proc::read: expected (String, Int)"
+src    = """
+<# std/proc => p
+t(v) {
+    <~ p::read("a", v)
+}
+>> t("1") ¶
+"""
+
+[[cell]]
+id     = "read-wrong-types-met"
+expect = "ok"
+what   = "and inside `!?` it is met, with the family the catch received"
+src    = """
+<# std/proc => p
+t(v) {
+    <~ p::read("a", v)
+}
+!? {
+    >> t("1") ¶
+} :! {
+    >> (_err#?)[1] ¶
+}
+"""
+
+[[cell]]
+id     = "wait-wrong-types"
+expect = "error"
+what   = "proc::wait: expected (String, Int)"
+src    = """
+<# std/proc => p
+t(v) {
+    <~ p::wait("a", v)
+}
+>> t(1.5) ¶
+"""
+
+[[cell]]
+id     = "wait-wrong-types-met"
+expect = "ok"
+what   = "and inside `!?` it is met, with the family the catch received"
+src    = """
+<# std/proc => p
+t(v) {
+    <~ p::wait("a", v)
+}
+!? {
+    >> t(1.5) ¶
+} :! {
+    >> (_err#?)[1] ¶
+}
+"""
+
+[[cell]]
+id     = "stop-wrong-types"
+expect = "error"
+what   = "proc::stop: expected (String)"
+src    = """
+<# std/proc => p
+t(v) {
+    <~ p::stop(v)
+}
+>> t(1) ¶
+"""
+
+[[cell]]
+id     = "stop-wrong-types-met"
+expect = "ok"
+what   = "and inside `!?` it is met, with the family the catch received"
+src    = """
+<# std/proc => p
+t(v) {
+    <~ p::stop(v)
+}
+!? {
+    >> t(1) ¶
+} :! {
+    >> (_err#?)[1] ¶
+}
+"""
+
+[[cell]]
+id     = "read-negative-wait"
+expect = "error"
+what   = "proc::read: a wait of {} ms is out of range"
+src    = """
+<# std/proc => p
+t(v) {
+    <~ p::read("a", v)
+}
+>> t(-1) ¶
+"""
+
+[[cell]]
+id     = "read-negative-wait-met"
+expect = "ok"
+what   = "and inside `!?` it is met, with the family the catch received"
+src    = """
+<# std/proc => p
+t(v) {
+    <~ p::read("a", v)
+}
+!? {
+    >> t(-1) ¶
+} :! {
+    >> (_err#?)[1] ¶
+}
+"""
+
+[[cell]]
+id     = "write-not-a-byte"
+expect = "error"
+what   = "proc::write: '{}' is U+{:04X}, out of range for a byte"
+src    = """
+<# std/proc => p
+p::start("a", "cat", [])
+t(v) {
+    <~ p::write("a", v)
+}
+>> t("€") ¶
+"""
+
+[[cell]]
+id     = "write-not-a-byte-met"
+expect = "ok"
+what   = "and inside `!?` it is met, with the family the catch received"
+src    = """
+<# std/proc => p
+p::start("a", "cat", [])
+t(v) {
+    <~ p::write("a", v)
+}
+!? {
+    >> t("€") ¶
+} :! {
+    >> (_err#?)[1] ¶
+}
+"""

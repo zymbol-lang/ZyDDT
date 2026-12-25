@@ -38,7 +38,7 @@ decisión del autor que espera su implementación.
 
 | ID | Qué | Origen | Comprobado |
 |---|---|---|---|
-| DIS-ZYE-005 | Ningún programa Zymbol puede arrancar otro en un terminal, escribirle y leer lo que dibuja. **Decidido** el 2026-12-08 (D-32): un módulo `std/proc`, según `zymbol-design/PROCESSES.md` (P-1 a P-8), primero con tuberías y después con terminal; se construye en la v0.0.13 | `ZyEdit/HALLAZGOS.md` § DIS-ZYE-005 | las comprobaciones de `ZyEdit/hypotheses/` siguen escritas en Python |
+| DIS-ZYE-005 | Ningún programa Zymbol puede arrancar otro en un terminal, escribirle y leer lo que dibuja. **Decidido** el 2026-12-08 (D-32): un módulo `std/proc`, según `zymbol-design/PROCESSES.md` (P-1 a P-8), primero con tuberías y después con terminal. **Fase 1 hecha** el 2026-12-25 (v0.0.13); falta la fase 2, el terminal | `ZyEdit/HALLAZGOS.md` § DIS-ZYE-005 | las comprobaciones de `ZyEdit/hypotheses/` siguen escritas en Python |
 
 ## 2. Decisiones de diseño sin tomar
 
