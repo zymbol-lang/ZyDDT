@@ -313,7 +313,7 @@ formats a dictionary. A cell that wants that wants a golden.
 
 ### The two ways an oracle goes wrong
 
-**One: it does not check anything.** The `i53-boundary` cell shipped like this,
+**One: it does not check anything.** The `int-boundary` cell shipped like this,
 and it is worth looking at before writing another one:
 
 ```toml

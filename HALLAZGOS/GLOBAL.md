@@ -11085,3 +11085,18 @@ tragaba y la función devolvía otra cosa. Queda una sola regla, la de D-07: **u
 saliendo** —un error, un retorno o un salto—; si no salía nada, su `@!` o su `@>` cuentan.
 
 Lo sujetan `zyquality/corpus/errors/catchable/finally_salto.zy` y tres celdas `break-in-finally-…` de `error-flow`.
+
+## GLB-165 — `1250000000000003.25` se escribía de dos formas
+
+**Estado:** **CORREGIDO 2026-12-25** — decisión D-19 de la v0.0.13: el dígito par, como Python y JavaScript
+**Encontrado por:** operaciones al azar por los cuatro motores contra Python, al construir D-03
+**Motores:** divergen: `zytw` y `zyvm` escribían `1250000000000003.3`; `zyjs` y `zyjsvm`, `…3.2`; estaba en la v0.0.12
+
+Un Float se escribe con el menor número de cifras que vuelve a leerse como el mismo valor. A veces hay dos igual de
+cortos y a la misma distancia: `…3.2` y `…3.3` leen los dos `…3.25`. El formateador de Rust toma el mayor; Python y
+JavaScript, el par. Sólo pasa desde quince cifras, y por eso el corpus no lo tenía.
+
+`zymbol_common::num::float_text` corrige ese caso y es ahora el único camino por el que los motores Rust escriben un
+Float; `#^` y `#,` lo siguen. Tras el cambio, 16 500 operaciones al azar salen iguales en los cuatro motores y en Python.
+
+Lo sujetan `zyquality/corpus/arithmetic/20_float_shortest_text.zy` y la celda `arithmetic/int64-true-division`.

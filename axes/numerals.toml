@@ -31,7 +31,7 @@
 # ── What the template asks, and why each line is there ───────────────────────
 #
 #   12 * 34     a COMPUTED integer.  A literal would be a number typed twice —
-#               see `arithmetic.toml`'s i53-boundary and `axes.suggestive`.
+#               see `arithmetic.toml`'s int-boundary and `axes.suggestive`.
 #   0 - 7       the sign.  `-` stays ASCII in every script; `numeral_mode.rs`
 #               says so and nothing executable said it.
 #   19.0 / 4    the separator.  `4.75` is `٤٫٧٥` under Arabic and `४.७५` under

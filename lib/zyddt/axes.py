@@ -10,7 +10,7 @@ being the truth.
 An axis declares its cells one of two ways, and both produce the same `Cell`:
 
   **`[[cell]]`** — one point, written out, because the point carries an essay.
-  `axes/arithmetic.toml`'s `i53-overflow-of-an-intermediate` is three screens of
+  `axes/arithmetic.toml`'s `int-overflow-of-an-intermediate` is three screens of
   measured comparison against six other languages; it is one cell and always
   will be.  This is a matrix of one point, not an exception to the rule.
 
@@ -375,7 +375,7 @@ def suggestive(cell: Cell, oracle_out: str) -> str | None:
     """Is this oracle checking anything, or confirming a number typed twice?
 
     An oracle is a check only when BOTH SIDES COMPUTE, by the same route.  The
-    `i53-boundary` cell shipped as:
+    `int-boundary` cell shipped as:
 
         src       >> 9007199254740991 ¶      a LITERAL, chosen knowing the answer
         oracle    print(2**53 - 1)           a COMPUTATION

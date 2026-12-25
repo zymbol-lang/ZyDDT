@@ -662,12 +662,12 @@ expect = "ok"
 what   = "after `semilla(s)`, 300 draws of `entero`, then `rango`, `peso_f64` and an `entero` over the whole integer range, for seven seeds including 0, negatives and the limits of the integer (G8)"
 src    = """
 <# std/random => azar
-semillas = [0, 1, -1, 42, 9007199254740991, -9007199254740991, 123456789]
+semillas = [0, 1, -1, 42, 9223372036854775807, -9223372036854775807, 123456789]
 @ s:semillas {
     azar::semilla(s)
     suma = 0
     @ 300 { suma = (suma + azar::entero(-1000, 1000)) % 1000003 }
-    >> s " " suma " " azar::rango(97) " " azar::peso_f64() " " azar::entero(-9007199254740991, 9007199254740991) ¶
+    >> s " " suma " " azar::rango(97) " " azar::peso_f64() " " azar::entero(-9223372036854775807, 9223372036854775807) ¶
 }
 """
 oracle.py = """
@@ -696,7 +696,7 @@ def entero(g, lo, hi): return lo + g.next() % (hi - lo + 1)
 def fmt(f):
     t = repr(round(f, 3))
     return t[:-2] if t.endswith('.0') else t
-for s in [0, 1, -1, 42, 9007199254740991, -9007199254740991, 123456789]:
+for s in [0, 1, -1, 42, 9223372036854775807, -9223372036854775807, 123456789]:
     g = Xoshiro256pp(s)
     suma = 0
     for _ in range(300):
@@ -704,7 +704,7 @@ for s in [0, 1, -1, 42, 9007199254740991, -9007199254740991, 123456789]:
         suma = int(suma - 1000003 * int(suma / 1000003))   # % truncates toward zero, as Zymbol's does
     r = g.next() % 97
     p = ((g.next() % 201) - 100) / 1000
-    e = entero(g, -9007199254740991, 9007199254740991)
+    e = entero(g, -9223372036854775807, 9223372036854775807)
     print(s, suma, r, fmt(p), e)
 """
 
@@ -837,41 +837,41 @@ _p = net::timeout(-2)
 
 # ── std/bits (D-28, decided by the author 2026-11-25) ─────────────────────────
 #
-# The bits of a non-negative integer up to 2^53 - 1, and words of 1 to 6 bytes.
+# The bits of a non-negative integer up to 2^63 - 1, and words of 1 to 8 bytes.
 # Python's int is the oracle: `&`, `|`, `^`, `<<`, `>>`, `int.to_bytes`,
 # `int.from_bytes`.
 
 [[cell]]
 id     = "bits-against-python"
 expect = "ok"
-what   = "and, or, xor, shl, shr, not, signed, to_le, to_be, from_le and from_be over values from 0 to 2^53 - 1, against Python's int (D-28)"
+what   = "and, or, xor, shl, shr, not, signed, to_le, to_be, from_le and from_be over values from 0 to 2^63 - 1, against Python's int (D-28)"
 src    = """
 <# std/bits => b
-xs = [0, 1, 165, 255, 4660, 65535, 1234567, 281474976710655, 9007199254740991]
+xs = [0, 1, 165, 255, 4660, 65535, 1234567, 281474976710655, 9223372036854775807]
 @ x:xs {
     @ y:xs {
         >> b::and(x, y) " " b::or(x, y) " " b::xor(x, y) ¶
     }
-    >> b::shr(x, 3) " " b::shr(x, 52) " " b::not(x, 53) ¶
+    >> b::shr(x, 3) " " b::shr(x, 62) " " b::not(x, 63) ¶
 }
-@ k:0..52 { >> b::shl(1, k) " " }
+@ k:0..62 { >> b::shl(1, k) " " }
 >> ¶
-@ w:1..6 {
-    n = b::shr(281474976710655, 48 - w * 8)
+@ w:1..7 {
+    n = b::shr(72057594037927935, 56 - w * 8)
     le = b::to_le(n, w)
     be = b::to_be(n, w)
     >> w " " #|le[1]| " " #|be[1]| " " b::from_le(le) " " b::from_be(be) " " b::signed(n, w * 8) ¶
 }
 """
 oracle.py = """
-xs = [0, 1, 165, 255, 4660, 65535, 1234567, 281474976710655, 9007199254740991]
+xs = [0, 1, 165, 255, 4660, 65535, 1234567, 281474976710655, 9223372036854775807]
 for x in xs:
     for y in xs:
         print(x & y, x | y, x ^ y)
-    print(x >> 3, x >> 52, ((1 << 53) - 1) ^ x)
-print(" ".join(str(1 << k) for k in range(53)) + " ")
-for w in range(1, 7):
-    n = 281474976710655 >> (48 - w * 8)
+    print(x >> 3, x >> 62, ((1 << 63) - 1) ^ x)
+print(" ".join(str(1 << k) for k in range(63)) + " ")
+for w in range(1, 8):
+    n = 72057594037927935 >> (56 - w * 8)
     le = n.to_bytes(w, "little")
     be = n.to_bytes(w, "big")
     s = n - (1 << (w * 8)) if n >= 1 << (w * 8 - 1) else n
@@ -966,7 +966,7 @@ t(v) {
 [[cell]]
 id     = "bits-negative-is-out-of-range"
 expect = "error"
-what   = "bits::{f}: {} is out of range: bits are taken of integers from 0 to 9007199254740991 (D-28)"
+what   = "bits::{f}: {} is out of range: bits are taken of integers from 0 to 9223372036854775807 (D-28)"
 src    = """
 <# std/bits => b
 t(v) {
@@ -985,7 +985,7 @@ src    = """
 t(k) {
     <~ b::shl(3, k)
 }
->> t(52) ¶
+>> t(62) ¶
 >> "no llega" ¶
 """
 
@@ -1005,13 +1005,13 @@ t(k) {
 [[cell]]
 id     = "bits-width-is-out-of-range"
 expect = "error"
-what   = "bits::{f}: a width of {} bits is out of range: it goes from 1 to 53 (D-28)"
+what   = "bits::{f}: a width of {} bits is out of range: it goes from 1 to 63 (D-28, D-17)"
 src    = """
 <# std/bits => b
 t(w) {
     <~ b::not(1, w)
 }
->> t(54) ¶
+>> t(64) ¶
 >> "no llega" ¶
 """
 
@@ -1031,13 +1031,13 @@ t(n) {
 [[cell]]
 id     = "bits-word-size-is-out-of-range"
 expect = "error"
-what   = "bits::{f}: {} bytes is out of range: a word goes from 1 to 6 (D-28)"
+what   = "bits::{f}: {} bytes is out of range: a word goes from 1 to 8 (D-28, D-17)"
 src    = """
 <# std/bits => b
 t(k) {
     <~ b::to_le(1, k)
 }
->> t(7) ¶
+>> t(9) ¶
 >> "no llega" ¶
 """
 
@@ -1083,11 +1083,11 @@ t(f) {
 t(() -> b::xor(1.5, 1))
 t(() -> b::from_be(1))
 t(() -> b::and(0 - 1, 1))
-t(() -> b::shl(3, 52))
+t(() -> b::shl(3, 62))
 t(() -> b::shr(1, 0 - 1))
-t(() -> b::not(1, 54))
+t(() -> b::not(1, 64))
 t(() -> b::signed(256, 8))
-t(() -> b::to_le(1, 7))
+t(() -> b::to_le(1, 9))
 t(() -> b::to_be(256, 1))
 t(() -> b::from_le("a€"))
 """

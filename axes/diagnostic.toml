@@ -26,22 +26,22 @@ what = "a diagnostic raised while tokenising still has to say which line"
 # tell "reports the line" from "reports 1 for everything".
 src  = """
 x = 1
-y = 9007199254740992
+y = 9223372036854775808
 """
 
 [[cell]]
 id   = "guidance-spelling"
 what = "guidance goes on its own `= help:` line, not inside the message"
 # Same divergence, other half.  zytw writes
-#     error: integer literal out of range: '9007199254740992'
-#       = help: integers range from … (±2⁵³−1)
+#     error: integer literal out of range: '9223372036854775808'
+#       = help: integers range from … (±(2⁶³−1))
 # and zyjs folds the guidance into the message between parentheses.
 #
 # Not cosmetic: `= help:` is the spelling the whole toolchain agreed on, and the
 # `=` is what a reader (and zyq) uses to tell guidance from the message itself.
 # Folded into parentheses it cannot be separated by anything.
 src  = """
->> 9007199254740992 ¶
+>> 9223372036854775808 ¶
 """
 
 [[cell]]

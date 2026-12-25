@@ -163,7 +163,7 @@ fallo de lambdas.
 ## ZYJS-002 — Los diagnósticos del lexer llegan sin línea, y la guía va entre paréntesis
 
 **Estado:** **corregido 2026-08-30**
-**Encontrado por:** `arithmetic/i53-literal-out-of-range`, y sujeto por
+**Encontrado por:** `arithmetic/int-literal-out-of-range`, y sujeto por
 `diagnostic/location-on-a-lexer-error` y `diagnostic/guidance-spelling`
 **Familia:** ninguna. Salió al corregir un oráculo tramposo, no buscándolo
 
@@ -4017,3 +4017,37 @@ del navegador. De paso, `#,|1e21|` daba el tope de i64 en los otros tres (`9,223
 número en los cuatro.
 
 Lo sujeta `zyquality/corpus/casts/round_reads_what_is_written.zy`.
+
+## ZYJS-079 — Un Float pasaba por JSON como un Int
+
+**Estado:** **corregido 2026-12-25** — sin decisión que tomar: los dos motores Rust ya coincidían
+**Encontrado por:** la sonda de los enteros de 64 bits (D-03), en los cuatro motores
+**Motores:** `zyjs` y `zyjsvm`; estaba en la v0.0.12
+
+| | los dos Rust | el navegador antes |
+|---|---|---|
+| `j::encode([1.0])` | `[1.0]` | `[1]` |
+| `j::encode([1e16, -0.0])` | `[1e+16,-0.0]` | `[10000000000000000,0]` |
+| `j::decode("[1.0, 1e2, -0]")` | tres Float | tres Int |
+
+`JSON.stringify` y `JSON.parse` no conocen más que `Number`, así que el tipo se perdía en las dos direcciones, y al volver
+era un Int. Ahora se escribe con `jsonFloat` (`vm/format.js`) y se lee el número tal como está escrito (`parseJson`, en
+`int64.js`), que es también lo que deja exacto un entero mayor que 2⁵³.
+
+Lo sujeta `zyquality/corpus/stdlib/json_float_stays_float.zy`.
+
+## ZYJS-080 — `#,` aceptaba un texto que sólo empieza por un número, y `###` redondeaba el siguiente
+
+**Estado:** **corregido 2026-12-25** — sin decisión que tomar: los otros tres motores ya coincidían
+**Encontrado por:** la misma sonda que ZYJS-079
+**Motores:** sólo `zyjs`; estaba en la v0.0.12
+
+| | los otros tres | `zyjs` antes |
+|---|---|---|
+| `#,\|"12abc"\|` | `##Type` | `12` |
+| `###0.49999999999999994` | `0` | `1` |
+
+Usaba `parseFloat`, que se para en la primera letra sin decirlo, y `Math.floor(x + 0.5)`, cuya suma ya redondea. Ahora usa
+`parseF64` y `roundHalfAway`, las funciones de la VM del navegador.
+
+Lo sujeta `zyquality/corpus/casts/number_text_with_a_tail.zy`.

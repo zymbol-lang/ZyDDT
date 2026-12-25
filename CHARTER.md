@@ -239,7 +239,7 @@ Three properties the mechanism has to have, and each is a selftest case:
 
 An axis may also declare a `[[cell]]` directly, and several do. That is a matrix
 of one point, written out because the point carries an essay — `arithmetic`'s
-`i53-overflow-of-an-intermediate` is three screens of measurement against six
+`int-overflow-of-an-intermediate` is three screens of measurement against six
 other languages. It is not an exception to the rule; it is the degenerate case
 of it.
 

@@ -75,12 +75,12 @@ print("(##., 1, 3)")
 id   = "integer-division-exact"
 what = "`/!` is exact at the edge of the integer range, where a Float is not"
 src  = """
->> 9007199254740991 /! 2 ¶
->> 9007199254740991 /! 3 ¶
->> 9007199254740990 /! 9007199254740991 ¶
+>> 9223372036854775807 /! 2 ¶
+>> 9223372036854775807 /! 3 ¶
+>> 9223372036854775806 /! 9223372036854775807 ¶
 """
 oracle.py = """
-m = 2 ** 53 - 1
+m = 2 ** 63 - 1
 print(m // 2)
 print(m // 3)
 print((m - 1) // m)
@@ -107,40 +107,104 @@ print(int(math.fmod(7, -3)))  #  1
 """
 
 [[cell]]
-id   = "i53-boundary"
+id   = "int-boundary"
 what = "the largest integer the model allows, reached by a route that stays in range"
 # The first version of this cell was a fraud, and it is kept described here
 # because the mechanism invites exactly this:
 #
-#     src       >> 9007199254740991 ¶      ← a LITERAL, chosen knowing the answer
-#     oracle    print(2**53 - 1)           ← a COMPUTATION
+#     src       >> 9223372036854775807 ¶   ← a LITERAL, chosen knowing the answer
+#     oracle    print(2**63 - 1)           ← a COMPUTATION
 #
 # The two sides do not do the same thing.  Zymbol prints back a constant that
 # was typed to match what Python computes, so the "check" confirms only that the
 # same number was typed twice.  An oracle is a check when BOTH SIDES COMPUTE, by
 # the SAME ROUTE; anything less is self-validation with extra steps.
 #
-# The route matters as much as the expression.  `2 ^ 53 - 1` cannot be used —
+# The route matters as much as the expression.  `2 ^ 63 - 1` cannot be used —
 # see the next cell — so both sides reach the boundary the same way, through two
 # halves neither of which leaves the range.
 src  = """
->> (2 ^ 52) + (2 ^ 52 - 1) ¶
+>> (2 ^ 62) + (2 ^ 62 - 1) ¶
 """
 oracle.py = """
-print((2**52) + (2**52 - 1))
+print((2**62) + (2**62 - 1))
 """
 
 [[cell]]
-id     = "i53-overflow-of-an-intermediate"
-what   = "`2 ^ 53 - 1` is refused, because the intermediate leaves the range"
+id   = "int64-operations"
+what = "`+ - * /! % / ^` and the six comparisons, Int with Int and Int with Float, over the edges of 2^53 and 2^63, against Python's int and Fraction (D-03, D-16)"
+# Both sides walk the same list, so nothing is typed twice.  A double on the way
+# shows here: 2^53 + 1 is the first integer it cannot hold, and comparing it with
+# the Float 2^53 has to say "greater", not "equal" (D-16).
+src  = """
+xs = [0, 1, -1, 3, -7, 3037000500, 9007199254740991, 9007199254740992, 9007199254740993, -9007199254740993, 4611686018427387904, 9223372036854775806, 9223372036854775807, -9223372036854775807]
+op(f, a, b) {
+    !? { <~ f(a, b) } :! ##Range { <~ "range" } :! ##Div { <~ "div" }
+}
+@ a:xs {
+    @ b:xs {
+        >> op((x, y) -> x + y, a, b) " " op((x, y) -> x - y, a, b) " " op((x, y) -> x * y, a, b) " " op((x, y) -> x /! y, a, b) " " op((x, y) -> x % y, a, b) ¶
+        f = b * 1.0
+        >> [a < b, a <= b, a > b, a >= b, a == b, a <> b] ¶
+        >> [a < f, a <= f, a > f, a >= f, a == f, a <> f] ¶
+        >> [f < a, f <= a, f > a, f >= a, f == a, f <> a] ¶
+        ? b <> 0 { >> (a / b == a / b * 1.0) " " (a /! b * b + a % b == a) ¶ }
+    }
+    @ e:[0, 1, 2, 3, 40, 62, 63] { >> op((x, y) -> x ^ y, a, e) " " op((x, y) -> x ^ y, e, 21) " " }
+    >> ¶
+}
+"""
+oracle.py = """
+from fractions import Fraction as F
+xs = [0, 1, -1, 3, -7, 3037000500, 9007199254740991, 9007199254740992, 9007199254740993, -9007199254740993, 4611686018427387904, 9223372036854775806, 9223372036854775807, -9223372036854775807]
+M = 2 ** 63 - 1
+def fit(v): return str(v) if abs(v) <= M else "range"
+def quo(a, b):
+    q = abs(a) // abs(b)
+    return -q if (a < 0) != (b < 0) else q
+def six(a, b): return "[%s]" % ", ".join("#1" if c else "#0" for c in (a < b, a <= b, a > b, a >= b, a == b, a != b))
+for a in xs:
+    for b in xs:
+        q = "div" if b == 0 else fit(quo(a, b))
+        r = "div" if b == 0 else fit(a - b * quo(a, b))
+        print(fit(a + b), fit(a - b), fit(a * b), q, r)
+        f = F(float(b))
+        print(six(a, b), six(F(a), f), six(f, F(a)), sep="\\n")
+        if b != 0: print("#1 #1")
+    print("".join(f"{fit(a ** e)} {fit(e ** 21)} " for e in (0, 1, 2, 3, 40, 62, 63)))
+"""
+
+[[cell]]
+id   = "int64-true-division"
+what = "`/` of two Ints past 2^53 is the double nearest the exact quotient, and its text the shortest that reads back (D-01, D-19)"
+src  = """
+xs = [1, 3, 7, 10, 9007199254740993, 1250000000000003, 4611686018427387905, 9223372036854775807, -9223372036854775806]
+@ a:xs {
+    @ b:xs { >> a / b " " }
+    >> a / 4 " " a / 1000000007 ¶
+}
+"""
+oracle.py = """
+from decimal import Decimal
+def text(x):
+    s = format(Decimal(repr(x)), "f")
+    return s.rstrip("0").rstrip(".") if "." in s else s
+xs = [1, 3, 7, 10, 9007199254740993, 1250000000000003, 4611686018427387905, 9223372036854775807, -9223372036854775806]
+for a in xs:
+    print("".join(text(a / b) + " " for b in xs) + text(a / 4), text(a / 1000000007))
+"""
+
+[[cell]]
+id     = "int-overflow-of-an-intermediate"
+what   = "`2 ^ 63 - 1` is refused, because the intermediate leaves the range"
 expect = "error"
 # NO ORACLE, and the absence is the finding.
 #
-#     zymbol   >> 2 ^ 53 - 1 ¶     Runtime error: integer overflow: 2 ^ 53
-#     python   print(2**53 - 1)    9007199254740991
+#     zymbol   >> 2 ^ 63 - 1 ¶     Runtime error: integer overflow: 2 ^ 63
+#     python   print(2**63 - 1)    9223372036854775807
 #
 # Neither is wrong.  `^` binds tighter than `-`, so the intermediate is
-# 9007199254740992 — outside ±(2^53−1) — and a fail-closed model must refuse it
+# 9223372036854775808 — outside ±(2^63−1) — and a fail-closed model must refuse it
 # even though the subtraction would have brought the result back into range.
 # Python has no boundary to cross.
 #
@@ -149,11 +213,12 @@ expect = "error"
 # answer about Zymbol.  `expect = "error"` is the strongest claim that is
 # actually true of both: whatever the message, this must not produce a number.
 #
-# Measured 2026-08-28, identical in all three engines, message included.
+# Measured 2026-08-28, identical in all three engines, message included — with
+# 2 ^ 53, when the range was ±(2^53−1); it is ±(2^63−1) since v0.0.13 (D-03).
 #
 # ── Is refusing this normal, or is it Zymbol's design? ───────────────────────
 # Both.  It is a deliberate choice, and real languages sit at every point of the
-# spectrum.  Measured 2026-08-28, each in its own runtime:
+# spectrum.  Measured 2026-08-28, each in its own runtime, when the bound was 2^53:
 #
 #   Zymbol        2 ^ 53 - 1        refused: `integer overflow: 2 ^ 53`
 #   Rust (debug)  2i64.pow(63)      panic: attempt to exponentiate with overflow
@@ -175,13 +240,14 @@ expect = "error"
 # exactly why the bound exists: measured, `2**53 === 2**53 + 1` is **true** in
 # JavaScript.  Past the safe range the arithmetic still answers, and lies.
 # Zymbol made the safe range its TYPE and fails on leaving it, which is the more
-# honest of the two and the whole point of i53 being fail-closed.
+# honest of the two.  In v0.0.13 the bound moved to 2^63 and the browser holds the
+# integers past the safe range as BigInt: fail-closed as before, and wider.
 src  = """
->> 2 ^ 53 - 1 ¶
+>> 2 ^ 63 - 1 ¶
 """
 
 [[cell]]
-id     = "i53-literal-out-of-range"
+id     = "int-literal-out-of-range"
 what   = "a literal past the boundary is refused before running, not at runtime"
 expect = "error"
 # The sibling of the cell above, and the distinction is real: the same value
@@ -189,5 +255,5 @@ expect = "error"
 # runtime one.  Two different code paths enforce the same boundary, and a cell
 # that only covered one would leave the other free to drift.
 src  = """
->> 9007199254740992 ¶
+>> 9223372036854775808 ¶
 """
