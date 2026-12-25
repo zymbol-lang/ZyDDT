@@ -44,28 +44,9 @@ decisión del autor que espera su implementación.
 
 Son del autor: implementar, aplazar con una razón, o rechazar con una razón.
 
-**Aplazado a v0.0.13** por el autor el 2026-12-21: las cuatro filas que quedan abajo (IDEA-001,
-IDEA-Z004, GAP-VMJS-001, IDEA-TET-007), sin decidir ninguna. La razón: la v0.0.12 se prepara para
-salir y ninguna la bloquea.
-
-### Entrada y terminal
-
-| ID | Qué | Origen | Comprobado |
-|---|---|---|---|
-| Serpiente IDEA-001 | Un módulo `std/ansi` con nombres para los colores de `>>~`, en vez de números sueltos | `serpiente/HALLAZGOS_ES.md` § IDEA-001 | «propuesto», sin decisión |
-| Zofía IDEA-Z004 | Lectura con tipo y longitud en el propio operador: `<< :###2 "…"` | `Zofia/HALLAZGOS.md` § IDEA-Z004 | «propuesto», sin decisión |
-| GAP-VMJS-001 | En el navegador, un `<<` (o un `@~`) dentro del comparador de `$^` no puede esperar: el comparador corre en una llamada anidada. Lo cerraría ordenar con la máquina en marcha, que la VM de Rust descartó para sí por coste (`SortNext`) | `web/zymbol_vm/HALLAZGOS.md` § GAP-VMJS-001 | por lectura del código: zymbol_vm.js responde *«not yet: a `<<` that has to wait, inside a sort comparator»* |
-
-### Texto
-
-| ID | Qué | Origen | Comprobado |
-|---|---|---|---|
-
-### Forma y diagnóstico
-
-| ID | Qué | Origen | Comprobado |
-|---|---|---|---|
-| IDEA-TET-007 | Los símbolos de tipo de `#?` (salvo `##_`) no se pueden escribir en una expresión ni en un patrón: `t == ##]` no se parsea | `ZyTetris/HALLAZGOS.md` § IDEA-TET-007 | error de análisis en los cuatro motores |
+Ninguna, a 2026-12-25. Las cuatro que el autor aplazó a la v0.0.13 el 2026-12-21 (IDEA-001, IDEA-Z004, GAP-VMJS-001 e
+IDEA-TET-007) se decidieron ese día, con las recomendaciones que pidió: D-25 a D-28 en
+`interpreter/ROADMAP_V0013_ES.md`.
 
 ## 3. Verificaciones pendientes
 
