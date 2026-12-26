@@ -11233,7 +11233,7 @@ ruta en su escritura
 
 ### Arreglo
 
-`zymbol_common::net::address` escribe la dirección en ASCII antes de pedirla. Lo que ya viene como `%C3%A9` se queda igual.
+`zymbol_common::net::address` escribe la dirección en ASCII antes de pedirla, con la biblioteca `url`. Lo que ya viene como `%C3%A9` se queda igual.
 
 ### Qué lo sujeta
 
@@ -11242,17 +11242,74 @@ ruta en su escritura
 
 ### Lo que queda
 
-El nombre de la máquina: [GLB-171](GLOBAL.md).
+Nada. El nombre de la máquina era [GLB-171](GLOBAL.md), corregido el mismo día.
 
 
-## GLB-171 — Los motores Rust no piden nada a una máquina con el nombre en otra escritura
+## GLB-171 — Los motores Rust no pedían nada a una máquina con el nombre en otra escritura
 
-**Estado:** **ABIERTO** — registrado el 2026-12-26
+**Estado:** **CORREGIDO 2026-12-26** — el autor decidió hacerlo en la v0.0.13
 **Encontrado por:** al corregir GLB-170
-**Motores:** `zytw` y `zyvm`; `zyjs` y `zyjsvm` lo hacen, porque lo hace `fetch`
+**Motores:** `zytw` y `zyvm`; `zyjs` y `zyjsvm` ya lo hacían, porque lo hace `fetch`
 
-`net::get("http://españa.example/")` es `##Network(http: invalid uri character)`. El navegador escribe el nombre como
-`xn--espaa-rta.example` y lo busca. Mientras tanto se puede escribir así a mano.
+`net::get("http://españa.example/")` era `##Network(http: invalid uri character)`. El navegador escribe el nombre como
+`xn--espaa-rta.example` y lo busca. Ahora los cuatro.
 
-La conversión (IDNA) no es sólo el algoritmo: tiene tablas de letras equivalentes y reglas para rechazar nombres que se
-confunden con otros. Falta decidir si entra una biblioteca con ellas o se queda en ASCII.
+### Arreglo
+
+`zymbol_common::net::address` lee la dirección con la biblioteca `url`, que aplica el estándar e IDNA. No es una
+dependencia nueva del binario: ya la traía el servidor de lenguaje. Sólo entra con `http`. Un nombre que el estándar rechaza
+(`a／b.example`) se deja como está y la petición falla con `##Network`.
+
+### Medido
+
+2 423 866 nombres (cada carácter de Unicode en medio de un nombre y solo, y 200 000 combinaciones), contra dos referencias:
+
+| Referencia | Distintos | Cuáles |
+|---|---:|---|
+| Chrome 159 | 4 | `﹡` y `＊`, que se leen `*`: Chrome los rechaza y aquí se busca un nombre que no existe |
+| Node | 4 141 | nombres de derecha a izquierda, como los que empiezan por una cifra árabe: Node los admite y Chrome no |
+
+### Qué lo sujeta
+
+`a_machine_has_its_name_in_ascii`, con quince nombres; `a_machine_named_in_any_script_is_reached`, en
+`zymbol-cli/tests/cli_net_request.rs`, que pide a `http://１２７。０。０。１` y no necesita DNS; y la misma pregunta en
+`web/tests/test_net.mjs`.
+
+### Lo que no hace
+
+Avisar de un nombre que se parece a otro (`а` cirílica por `a` latina). `fetch` tampoco; lo dice la GUIDE.
+
+
+## GLB-172 — En los motores Rust, un `DELETE` redirigido se hacía como `GET`
+
+**Estado:** **CORREGIDO 2026-12-26** — sin decisión que tomar: lo dice el estándar de Fetch, y el navegador ya lo hacía
+**Encontrado por:** al corregir GLB-171, con 46 peticiones a un servidor de pruebas en los cuatro motores: 37 no daban lo mismo
+**Motores:** `zytw` y `zyvm`; estaba en la v0.0.12
+
+| El servidor contesta | Rust, antes | Navegador, y ahora los cuatro |
+|---|---|---|
+| 301 o 302 a un `PUT` o un `DELETE` | **un `GET` sin cuerpo, y su respuesta como si fuera la pedida** | el mismo método, con su cuerpo |
+| 307 o 308 a un `POST`, un `PUT` o un `DELETE` | `##Network(redirect failed)` | el mismo método, con su cuerpo |
+| `Location: //otra/z` | `//otra/z` pedido a la misma máquina | `/z` pedido a la otra |
+| `Location` con `é` o un espacio | `##Network(… malformed …)` | se sigue |
+| 302 sin `Location` | `##Network(… missing …)` | la respuesta 302 |
+| 300 con `Location` | se seguía | la respuesta 300 |
+| de 11 a 20 redirecciones | `##Network(too many redirects)` | se siguen |
+| a la misma máquina, con `Authorization` | la cabecera se perdía | se mantiene; a otra máquina no va |
+
+Y sin redirección: `/a/../b` se pedía tal cual, y es `/b`.
+
+### Arreglo
+
+`zymbol_common::net::redirected` decide la petición siguiente y `fetch` la hace; `ureq` ya no sigue ninguna. El límite de
+tiempo es de todas juntas.
+
+### Lo que sigue siendo distinto
+
+Las palabras de algunos fallos, que las pone cada navegador; la familia es la misma. Y `http://usuario:clave@…`, que una página
+tiene prohibido pedir.
+
+### Qué lo sujeta
+
+`a_redirection_asks_for_what_a_browser_would`; `a_redirection_is_followed_as_a_browser_does`, en
+`zymbol-cli/tests/cli_net_request.rs`; y la misma pregunta en `web/tests/test_net.mjs`.
