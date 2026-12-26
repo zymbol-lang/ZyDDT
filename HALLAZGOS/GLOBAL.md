@@ -11134,3 +11134,47 @@ Cada petición de Zymbol lleva su propio agente, así que guardar conexiones só
 300 de 300.
 
 Lo sujeta `a_redirection_does_not_use_a_connection_that_is_closing`, en `zymbol-cli/tests/cli_net_request.rs`.
+
+
+## GLB-168 — Los motores Rust confundían los nombres de una función con los del archivo al avisar de lo que nadie lee
+
+**Estado:** **CORREGIDO 2026-12-26** — sin decisión que tomar: una función es un entorno propio (MEM-2)
+**Encontrado por:** ZEBOL, al escribir un servicio en Zymbol (2026-12-24, `motor/ESTADO.md`); la otra mitad, al probar variantes
+**Motores:** `zytw`, `zyvm` y `zymbol check`; `zyjs` y `zyjsvm` acertaban. Estaba en la v0.0.12
+
+```zymbol
+url = "a"
+f(url) { <~ url }
+>> f(url) ¶              // imprime a: la `url` de la línea 1 se lee
+```
+
+Avisaba `unused variable 'url'` en la línea 1. Y al revés, callaba cuando la que nadie lee es la de la función:
+
+```zymbol
+x = 5
+f(a) {
+    x = a                // otra `x`, y nadie la lee
+    <~ 1
+}
+>> f(2) x ¶
+```
+
+Sólo fallaba el aviso; los programas daban lo mismo en los cuatro motores.
+
+### Causa
+
+`variable_analysis.rs` guarda las declaraciones por nombre, en una sola tabla. El parámetro ocupaba el sitio de la
+variable de fuera y se quedaba con sus lecturas; una escritura dentro se apuntaba a la de fuera. Es
+[`GLB-074`](GLOBAL.md), que se corrigió el 2026-10-02 sólo para los parámetros de una lambda. En un módulo pasaba además
+con una constante exportada y con el estado que lee otra función.
+
+### Arreglo
+
+Al entrar en una función se apartan los nombres del archivo, y al salir se reponen. Desde dentro se llega a las
+constantes (MEM-1) y, en un módulo, a su estado (MEM-4). `check` sobre los 4 000 `.zy` del proyecto, antes y después:
+cambian tres archivos, dos módulos que pierden avisos falsos y uno del corpus que gana uno cierto.
+
+### Qué lo sujeta
+
+Ocho celdas del eje `unused`, cinco del fallo y tres de control, y las cuatro pruebas `function_names_…` de
+`zymbol-semantic/tests/underscore_semantics.rs`, dos de ellas sobre módulos.

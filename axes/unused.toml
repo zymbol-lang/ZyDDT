@@ -4,7 +4,7 @@
 #
 # A warning is half of a verdict (VERDICTS.md § 1): a program that keeps its
 # output and loses a warning, or gains one, has changed. The unused-variable
-# analysis has been wrong in the same shape four times, and every time it was a
+# analysis has been wrong in the same shape five times, and every time it was a
 # single program that found it:
 #
 #   · GLB-003   two loops reusing an iterator name: one warning, not two — the
@@ -14,7 +14,8 @@
 #   · GLB-074   (corrected 2026-10-02) a lambda parameter with the name of a variable that IS read
 #               later: the Rust engines report the variable as unused. Same
 #               shape as GLB-003 — a second declaration of a name displacing
-#               the first.
+#               the first;
+#   · GLB-168   the same with a named function, and with the names it declares.
 #
 # A family is an axis (CHARTER § 3.3). This one starts small, at the finding
 # that declared it and the controls that keep its debt honest: with the
@@ -353,4 +354,105 @@ r = ?? v {
     _ => "otro"
 }
 >> r ¶
+"""
+
+# ── A function is an environment of its own (GLB-168, 2026-12-26) ───────────
+#
+# GLB-074 again, with a named function in the lambda's place, and its other
+# half: the Rust analysis kept the function's names and the file's in one map.
+# A parameter displaced the variable outside, which was then reported while the
+# program read it; and a write inside, to a name the file also has, counted as a
+# write to the file's, so a variable nobody read was never reported. The module
+# side of it — a function writes the module's state (MEM-4) — is held by
+# `function_names_*` in zymbol-semantic's tests: running a program that imports a
+# module does not print the module's warnings.
+
+[[cell]]
+id     = "function-parameter-shadowing-a-read-variable"
+what   = "a function's parameter named like a variable that IS read later: nothing to report (GLB-168)"
+expect = "ok"
+src    = """
+url = "a"
+f(url) { <~ url }
+>> f(url) ¶
+"""
+
+[[cell]]
+id     = "function-parameter-shadowing-an-unread-variable"
+what   = "the control: a function's parameter named like a variable nothing reads: the variable is still reported"
+expect = "warn"
+src    = """
+url = "a"
+f(url) { <~ url }
+>> f("b") ¶
+"""
+
+[[cell]]
+id     = "function-output-parameter-shadowing-a-read-variable"
+what   = "`f(x<~)` called as `f(x<~)`: the call reads the `x` of the file, and nothing is reported (GLB-168)"
+expect = "ok"
+src    = """
+x = [1, 2]
+f(x<~) { x$+ 3 }
+f(x<~)
+>> x ¶
+"""
+
+[[cell]]
+id     = "function-parameter-shadowing-a-read-constant"
+what   = "a function's parameter named like a constant that IS read later: nothing to report (GLB-168)"
+expect = "ok"
+src    = """
+C := 3
+f(C) { <~ C }
+>> f(C) ¶
+"""
+
+[[cell]]
+id     = "constant-read-only-inside-a-function-is-a-read"
+what   = "the control: a constant of the file read only by a function (MEM-1) is read"
+expect = "ok"
+src    = """
+C := 3
+f() { <~ C }
+>> f() ¶
+"""
+
+[[cell]]
+id     = "function-local-named-like-a-read-variable-warns"
+what   = "`x` is the file's, read, and also a local of `f`, never read: the local is reported (GLB-168)"
+expect = "warn"
+src    = """
+x = 5
+f(a) {
+    x = a
+    <~ 1
+}
+>> f(2) x ¶
+"""
+
+[[cell]]
+id     = "function-local-in-a-block-named-like-a-read-variable-warns"
+what   = "the same with the write inside a `:!` of the function (GLB-168)"
+expect = "warn"
+src    = """
+x = 5
+f(a) {
+    !? { >> a /! 0 ¶ } :! { x = 1 }
+    <~ 1
+}
+>> f(1) x ¶
+"""
+
+[[cell]]
+id     = "function-local-read-and-named-like-a-read-variable"
+what   = "the control: both `x` are read, the function's and the file's: nothing to report"
+expect = "ok"
+src    = """
+x = 5
+f(a) {
+    x = a
+    <~ x
+}
+>> f(2) x ¶
 """
