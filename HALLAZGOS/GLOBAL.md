@@ -11299,6 +11299,9 @@ Avisar de un nombre que se parece a otro (`а` cirílica por `a` latina). `fetch
 
 Y sin redirección: `/a/../b` se pedía tal cual, y es `/b`.
 
+La columna del navegador se midió con Node 24 y se comprobó en Chrome 159: 192 peticiones, las mismas respuestas.
+Node 22.24, el de GitHub, falla al enviar otra vez un cuerpo de bytes; por eso `zymbol.js` lo da como `Blob`.
+
 ### Arreglo
 
 `zymbol_common::net::redirected` decide la petición siguiente y `fetch` la hace; `ureq` ya no sigue ninguna. El límite de
