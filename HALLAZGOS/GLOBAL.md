@@ -11210,3 +11210,49 @@ ahí dentro tampoco se veía hasta ejecutar.
 ### Qué lo sujeta
 
 Las celdas `called-…` y `undefined-name-inside-a-called-lambda` del eje `isolation`.
+
+
+## GLB-170 — En los motores Rust, `std/net` mandaba la dirección tal como estaba escrita
+
+**Estado:** **CORREGIDO 2026-12-26** — sin decisión que tomar: lo dice el estándar de URL, y el navegador ya lo hacía
+**Encontrado por:** la puerta G de los manuales de la v0.0.13, que arranca el servicio de cada idioma y le pregunta por una
+ruta en su escritura
+**Motores:** divergían `zytw` y `zyvm` de `zyjs` y `zyjsvm`; estaba en la v0.0.12
+
+```zymbol
+<# std/net => net
+>> net::get("http://127.0.0.1:8080/नमस्ते") ¶
+```
+
+| En la dirección | Rust, antes | Navegador, antes | Ahora, los cuatro |
+|---|---|---|---|
+| `/café` | los bytes de `é`, sin codificar: un servidor puede contestar 400, y el de `std/web` lo hace | `/caf%C3%A9` | `/caf%C3%A9` |
+| `/a b` | `##Network(http: invalid uri character)` | `/a%20b` | `/a%20b` |
+| un salto de línea | `##Network(http: invalid uri character)` | desaparecía sin decirlo | `##Network(http: invalid uri character)` |
+| un espacio al final | `##Network(http: invalid uri character)` | desaparecía sin decirlo | `%20` |
+
+### Arreglo
+
+`zymbol_common::net::address` escribe la dirección en ASCII antes de pedirla. Lo que ya viene como `%C3%A9` se queda igual.
+
+### Qué lo sujeta
+
+`an_address_travels_in_ascii`, con quince direcciones comparadas con lo que da `new URL`;
+`an_address_in_any_script_arrives`, en `zymbol-cli/tests/cli_net_request.rs`; y la misma pregunta en `web/tests/test_net.mjs`.
+
+### Lo que queda
+
+El nombre de la máquina: [GLB-171](GLOBAL.md).
+
+
+## GLB-171 — Los motores Rust no piden nada a una máquina con el nombre en otra escritura
+
+**Estado:** **ABIERTO** — registrado el 2026-12-26
+**Encontrado por:** al corregir GLB-170
+**Motores:** `zytw` y `zyvm`; `zyjs` y `zyjsvm` lo hacen, porque lo hace `fetch`
+
+`net::get("http://españa.example/")` es `##Network(http: invalid uri character)`. El navegador escribe el nombre como
+`xn--espaa-rta.example` y lo busca. Mientras tanto se puede escribir así a mano.
+
+La conversión (IDNA) no es sólo el algoritmo: tiene tablas de letras equivalentes y reglas para rechazar nombres que se
+confunden con otros. Falta decidir si entra una biblioteca con ellas o se queda en ASCII.
