@@ -11316,3 +11316,63 @@ tiene prohibido pedir.
 
 `a_redirection_asks_for_what_a_browser_would`; `a_redirection_is_followed_as_a_browser_does`, en
 `zymbol-cli/tests/cli_net_request.rs`; y la misma pregunta en `web/tests/test_net.mjs`.
+
+
+## GLB-173 — En Windows no se hacía nada de lo que tocaba al salir
+
+**Estado:** **CORREGIDO 2026-12-26** — sin decisión que tomar: P-7 de `PROCESSES.md` y D-13 de `WEB_SERVICES.md` ya lo decían
+**Encontrado por:** la primera ejecución de `std/proc` y `std/web` en Windows, con `platforms.yml`
+**Motores:** `zytw` y `zyvm`, sólo en Windows; no ha estado en ninguna versión publicada
+
+`process::exit` de Rust es `exit(3)` en Unix, que ejecuta lo dado a `atexit`. En Windows es `ExitProcess`, del sistema, que no
+sabe nada del `atexit` de C. El código compilaba y no avisaba.
+
+| Programa | En Windows, antes | Ahora, y en Unix |
+|---|---|---|
+| acaba con un proceso de `std/proc` en marcha | el proceso seguía, y quien leía la salida del programa esperaba hasta que acabara (60 s en la prueba) | acaban los dos |
+| contesta a una petición de `std/web` y acaba | **la respuesta se perdía** | sale entera, 3 MB en la prueba |
+
+### Arreglo
+
+`zymbol_common::native::exit` ejecuta lo pendiente y después sale. Todo lo que ejecuta un programa acaba con ella.
+
+### Qué lo sujeta
+
+`cli_proc.rs` y `the_last_answer_goes_out_though_the_program_ended` (`cli_web.rs`), en Windows, en cada subida.
+
+
+## GLB-174 — En Windows, `std/proc` dejaba vivos a los nietos y no veía el estado 259
+
+**Estado:** **CORREGIDO 2026-12-26** — sin decisión que tomar: es P-7
+**Encontrado por:** lo mismo que GLB-173
+**Motores:** `zytw` y `zyvm`, sólo en Windows; no ha estado en ninguna versión publicada
+
+- Un proceso que ya había acabado dejaba vivo lo que él había iniciado: `taskkill /T` busca a los hijos de un proceso que vive.
+- Un proceso que acababa con 259 parecía seguir en marcha para siempre: es el número con el que Windows dice «no ha acabado».
+
+### Arreglo
+
+Cada proceso va en un *job object* suyo, y entra parado: nada de lo que inicie queda fuera. El sistema lo termina cuando el
+programa acaba, sea como sea, también con «Finalizar tarea». El final se espera con el sistema y no preguntando el estado.
+
+### Qué lo sujeta
+
+`though_the_process_itself_has_ended`, `at_ctrl_break_and_at_the_task_manager` y `every_status_is_told`, en `cli_proc.rs`.
+
+
+## GLB-175 — En Windows, `--timeout` escribía «SUCCESS: …» en la salida del programa
+
+**Estado:** **CORREGIDO 2026-12-26** — sin decisión que tomar
+**Encontrado por:** `cli_timeout.rs`, la primera vez que se ejecutó en Windows
+**Motores:** `zytw` y `zyvm`, sólo en Windows; el código está desde la v0.0.11
+
+Con un `<\ \>` en marcha al vencer el plazo, `taskkill` contaba lo que hacía en la salida del programa:
+`SUCCESS: The process with PID 6176 (child process of PID 9360) has been terminated.`
+
+### Arreglo
+
+Sus dos salidas se descartan.
+
+### Qué lo sujeta
+
+`a_running_shell_command_ends_with_the_program`, en Windows, en cada subida.
