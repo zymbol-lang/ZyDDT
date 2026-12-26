@@ -4051,3 +4051,42 @@ Usaba `parseFloat`, que se para en la primera letra sin decirlo, y `Math.floor(x
 `parseF64` y `roundHalfAway`, las funciones de la VM del navegador.
 
 Lo sujeta `zyquality/corpus/casts/number_text_with_a_tail.zy`.
+
+## ZYJS-081 — Dentro de una función, un iterador con el nombre de una variable del archivo se rechazaba
+
+**Estado:** **corregido 2026-12-26** — sin decisión que tomar: dentro de la función es otra variable (MEM-2)
+**Encontrado por:** las variantes probadas para GLB-168
+**Motores:** `zyjs` y `zyjsvm`, que comparten el verificador; estaba en la v0.0.12
+
+```zymbol
+x = 5
+f(a) { @ x:1..a { >> x ¶ } }
+f(2)
+>> x ¶
+```
+
+Los motores Rust imprimen `1`, `2` y `5`. El navegador no lo ejecutaba: `'x' is read from outside this function`.
+
+El verificador preguntaba si el nombre ya existía sin mirar si está al otro lado de una función, así que tomaba el
+iterador por la `x` del archivo. `x = …` sí lo miraba (`onlyVisibleAcrossStrong`), y ahora el iterador también. Por lo mismo
+callaba si nadie leía ese iterador.
+
+Lo sujetan dos celdas `…-iterator-named-like-a-file-variable` de `isolation`, una de `unused` y
+`zyquality/corpus/loops/iterator_with_a_file_name.zy`.
+
+## ZYJS-082 — Una lambda llamada donde se escribe sólo se llamaba dentro de `>>`
+
+**Estado:** **corregido 2026-12-26** — sin decisión que tomar: los dos motores Rust ya coincidían
+**Encontrado por:** las variantes probadas para GLB-169
+**Motores:** `zyjs` y `zyjsvm`, que comparten el parser; estaba en la v0.0.12
+
+| | los dos Rust | el navegador antes |
+|---|---|---|
+| `r = (b -> b + 1)(5)` | `6` | el texto `<lambd/1>5`, sin ningún aviso |
+| `<~ (b -> b + 1)(a) * 2`, con 5 | `12` | `<lambd/1>10` |
+| `[(b -> b + 1)(5), 2]` | `[6, 2]` | error de sintaxis |
+
+`parseExpr` devolvía la lambda en cuanto la leía, también cuando el paréntesis era un grupo a su alrededor. Lo que seguía
+quedaba fuera, y dos valores juntos se unen en un texto. `>>` iba por otro camino y acertaba.
+
+Lo sujeta `zyquality/corpus/lambdas/called_where_written.zy`.

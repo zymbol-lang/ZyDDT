@@ -666,3 +666,81 @@ src     = """
 K := 1
 >> "x" ¶
 """
+
+# ── A called lambda, and an iterator (2026-12-26) ───────────────────────────
+#
+# Two holes in the same boundary, on opposite sides. The Rust checker did not
+# look inside a lambda called where it is written, so the VM read the file's `x`
+# from a function (GLB-169). The browser's took a function's iterator for the
+# file's variable of that name, and refused a program that runs (ZYJS-081).
+
+[[cell]]
+id      = "called-lambda-inside-a-function-cannot-reach-the-file"
+premise = "MEM-2"
+expect  = "error"
+what    = "`(b -> x + b)(a)` inside a function: `x` is the file's, refused as in a lambda that is kept (GLB-169)"
+src     = """
+x = 5
+f(a) { <~ (b -> x + b)(a) }
+>> f(1) ¶
+"""
+
+[[cell]]
+id      = "called-block-lambda-inside-a-function-cannot-reach-the-file"
+premise = "MEM-2"
+expect  = "error"
+what    = "the same with a block body, and the call assigned (GLB-169)"
+src     = """
+x = 5
+f(a) {
+    r = (b -> { <~ x + b })(a)
+    <~ r
+}
+>> f(1) ¶
+"""
+
+[[cell]]
+id      = "called-lambda-inside-a-function-reads-the-function"
+premise = "MEM-6"
+expect  = "ok"
+what    = "the control: a lambda called where it is written reads the function it is in"
+src     = """
+f(a) {
+    n = 10
+    <~ (b -> n + a + b)(2)
+}
+>> f(1) ¶
+"""
+
+[[cell]]
+id      = "undefined-name-inside-a-called-lambda"
+expect  = "error"
+what    = "a name nobody defines, inside a lambda called where it is written, is refused before anything runs (GLB-169)"
+src     = """
+>> "antes" ¶
+>> (b -> nada + b)(1) ¶
+"""
+
+[[cell]]
+id      = "list-iterator-named-like-a-file-variable"
+premise = "MEM-2"
+expect  = "ok"
+what    = "`@ x:lista` inside a function, with an `x` in the file: the iterator is the function's, and the file's keeps its value (ZYJS-081)"
+src     = """
+x = 5
+f(lista) { @ x:lista { >> x ¶ } }
+f([1, 2])
+>> x ¶
+"""
+
+[[cell]]
+id      = "range-iterator-named-like-a-file-variable"
+premise = "MEM-2"
+expect  = "ok"
+what    = "the same with a range (ZYJS-081)"
+src     = """
+x = 5
+f() { @ x:1..2 { >> x ¶ } }
+f()
+>> x ¶
+"""

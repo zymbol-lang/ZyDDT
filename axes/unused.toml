@@ -456,3 +456,14 @@ f(a) {
 }
 >> f(2) x ¶
 """
+
+[[cell]]
+id     = "function-iterator-named-like-a-read-variable-warns"
+what   = "`@ x:1..2` in a function never reads its `x`, and the file's `x` is read: the iterator is reported (ZYJS-081)"
+expect = "warn"
+src    = """
+x = 5
+f() { @ x:1..2 { } }
+f()
+>> x ¶
+"""

@@ -11178,3 +11178,35 @@ cambian tres archivos, dos módulos que pierden avisos falsos y uno del corpus q
 
 Ocho celdas del eje `unused`, cinco del fallo y tres de control, y las cuatro pruebas `function_names_…` de
 `zymbol-semantic/tests/underscore_semantics.rs`, dos de ellas sobre módulos.
+
+
+## GLB-169 — Rust no miraba dentro de una lambda llamada donde se escribe, y la VM leía desde una función la variable del archivo
+
+**Estado:** **CORREGIDO 2026-12-26** — sin decisión que tomar: lo prohíbe MEM-2, y la lambda guardada en un nombre ya se rechazaba
+**Encontrado por:** las variantes probadas para GLB-168
+**Motores:** divergían tres respuestas; estaba en la v0.0.12
+
+```zymbol
+x = 5
+f(a) { <~ (b -> x + b)(a) }
+>> f(1) ¶
+```
+
+| motor | antes |
+|---|---|
+| `zymbol check` | nada |
+| `zyvm` | `6` |
+| `zytw` | `Runtime error: 'x' is undefined` |
+| `zyjs`, `zyjsvm` | `error: 'x' is read from outside this function` — lo que ahora dicen todos |
+
+### Causa
+
+En `type_check.rs`, el brazo de la llamada sólo miraba lo llamado si era un nombre o la función de un módulo. Todo lo demás
+quedaba sin comprobar: `(…)(a)`, `f(1)(2)`, `ops[i](a)`. Es otra vez la zona ciega de `infer_expr`: un nombre sin definir
+ahí dentro tampoco se veía hasta ejecutar.
+
+`check` sobre los 4 000 `.zy` del proyecto, antes y después: no cambia ninguno.
+
+### Qué lo sujeta
+
+Las celdas `called-…` y `undefined-name-inside-a-called-lambda` del eje `isolation`.
