@@ -11376,3 +11376,94 @@ Sus dos salidas se descartan.
 ### Qué lo sujeta
 
 `a_running_shell_command_ends_with_the_program`, en Windows, en cada subida.
+
+
+## GLB-176 — `zymbol fmt` cambiaba un comentario de sitio
+
+**Estado:** **CORREGIDO 2026-12-26** — decidido por el autor: el formateador sólo pone y quita espacios y saltos de línea; un
+comentario no se mueve
+**Encontrado por:** ZEBOL, en `revision/FALLOS-DE-ZYMBOL.md`, FZ-2 y FZ-3
+**Dónde:** `zymbol fmt` y el «ordenar» del editor, que usa el mismo código. Ningún programa hacía otra cosa por esto
+
+| Escrito | Antes | Ahora |
+|---|---|---|
+| `a = 1; b = 2 // c` | `a = 1 // c`, y `b = 2` debajo | `a = 1`, y `b = 2 // c` debajo |
+| `f(a) { <~ a } // d` | el comentario, dentro del bloque | como estaba |
+| `/* c */ a = 1` | `a = 1 /* c */` | como estaba |
+| `@ i:1..2 { // d` | `// d`, en la línea siguiente | como estaba |
+| `>> x ¶ // c` | `>> x // c`, y `¶` solo debajo | como estaba |
+| un comentario entre los nombres de `#> { … }` | debajo del bloque | entre los mismos nombres |
+| un comentario entre los elementos de una tabla | detrás de la tabla | junto al mismo elemento |
+
+Dos de ellos estaban escritos en `FORMATTER_RULES.md` (§ 4.10 y § 9.4) como lo normal, y `normalizations.toml` de ZyFmtCheck
+permitía el del `¶`.
+
+### Causa
+
+Los comentarios se escribían a la vez que el código, cada uno en el límite de sentencia más cercano de su línea. La puerta de
+seguridad sólo los contaba.
+
+### Arreglo
+
+Primero se escribe el código, y después cada comentario se pone entre los dos tokens entre los que estaba (`comments.rs`). La
+puerta compara código y comentarios como una sola secuencia: si uno cambiara de sitio, el archivo se queda como estaba.
+
+Con lo mismo se corrigen cuatro cosas que nadie había apuntado: `#.२|x|` salía `#.2|x|`; un salto de línea escrito en el texto de
+un `<<` salía `\n`; la marca de orden de bytes del principio del archivo se perdía; y `</ a.zy   b />`, con más de un espacio
+seguido, no se podía ordenar.
+
+### Qué lo sujeta
+
+Las pruebas de `comments.rs`, el pin `FMT-007` y la comprobación «a COMMENT moved» de ZyFmtCheck, que con el `fmt` anterior da
+rojo en 6 de las 10 aplicaciones. Con comentarios puestos al azar en 18 000 programas, ninguno se movió. En los 3 676 archivos `.zy` que se ordenan, lo escrito es igual letra a letra sin contar
+espacios, saltos de línea y `;`; antes no lo era en 131.
+
+
+## GLB-177 — `zymbol fmt` separaba una función del comentario que la explica
+
+**Estado:** **CORREGIDO 2026-12-26** — con la regla de GLB-176: la línea en blanco va encima del comentario
+**Encontrado por:** ZEBOL, FZ-1: 746 funciones, en 292 archivos
+**Dónde:** lo mismo que GLB-176
+
+```zymbol
+x = 1
+// Suma uno
+f(a) { <~ a + 1 }
+```
+
+La línea en blanco que se pone delante de una función (§ 5.3) salía entre `// Suma uno` y `f`. Ahora sale entre `x = 1` y el
+comentario. Si estaban separados por una línea en blanco, lo siguen estando.
+
+### Qué lo sujeta
+
+`next_to_a_function_it_goes_with_it`, en `comments.rs`, y el pin `FMT-007`.
+
+
+## GLB-178 — `zymbol fmt` se negaba a ordenar tres formas válidas
+
+**Estado:** **CORREGIDO 2026-12-26** — sin decisión que tomar: § 2.1 ya lo decía, «no pone paréntesis»
+**Encontrado por:** ZEBOL, FZ-4
+**Dónde:** lo mismo que GLB-176. La puerta lo impedía, así que ningún archivo cambió
+
+| Forma | Qué hacía |
+|---|---|
+| `x#?[1]` | le ponía paréntesis: `(x#?)[1]` |
+| `m[[1, 2]]` | la escribía `m[1 ; 2]` |
+| `s = 1 + 2 3 * 4` | le ponía paréntesis: creía que poner dos valores seguidos une más que `+`, y une menos |
+
+### Arreglo
+
+El formateador ya no pone paréntesis entre operadores: los escritos están en el árbol, y lo que no los lleva no los necesita.
+
+### Qué lo sujeta
+
+`it_adds_no_parentheses`, en `comments.rs`.
+
+
+## GLB-179 — `FORMATTER_RULES.md` no decía todo lo que hace `fmt`
+
+**Estado:** **CORREGIDO 2026-12-26**
+**Encontrado por:** ZEBOL, FZ-5
+
+Citaba dos secciones que no existen (§ 12 y § 13; el código, además, § 11), no decía que las líneas largas se parten ni que lo que
+cabe en una se junta, y § 4.4 no acertaba con los espacios de `$+`, `$++`, `$*` ni `$?`. Está en § 4.4, § 4.9, § 5.5 y § 10.
