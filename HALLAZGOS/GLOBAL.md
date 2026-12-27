@@ -11467,3 +11467,40 @@ El formateador ya no pone paréntesis entre operadores: los escritos están en e
 
 Citaba dos secciones que no existen (§ 12 y § 13; el código, además, § 11), no decía que las líneas largas se parten ni que lo que
 cabe en una se junta, y § 4.4 no acertaba con los espacios de `$+`, `$++`, `$*` ni `$?`. Está en § 4.4, § 4.9, § 5.5 y § 10.
+
+
+## GLB-180 — La marca `<~` de una función que llega por una capa se rechazaba, y sin ella no se pedía
+
+**Estado:** **CORREGIDO 2026-12-27** — sin decisión que tomar: `REFERENCE.md` L36 ya decía que la marca es obligatoria, y una capa
+que reexporta no cambia la función
+**Encontrado por:** un servidor de GO de prueba, escrito con `std/web` sobre `GO/api/espanol.zy`
+**Motores:** los cuatro, y cada pareja con su fallo; está desde la v0.0.9
+
+```zymbol
+<# ./capa => c          // la capa exporta b::sube => increase, y sube(n<~)
+x = 1
+c::increase(x<~)
+```
+
+| | `zytw`, `zyvm`, `check` y el editor | `zyjs`, `zyjsvm` |
+|---|---|---|
+| `c::increase(x<~)` | **la rechazaba**: «the function does not declare it as an output parameter» | pasaba |
+| `c::increase(x)` | pasaba, y `x` cambiaba sin que se viera | pasaba |
+| `c::increase(x<~, 2)`, un argumento de más | lo decía | **no decía nada** |
+
+Las capas de idioma son eso mismo: `GO/api/`, `Chaturanga` y las de cualquier programa en varios idiomas. Las dos suites de
+juegos que las usan llamaban sin la marca, y ahora la llevan.
+
+### Causa
+
+La tabla de parámetros de salida de los motores Rust no seguía `ExportItem::ReExport`; la de argumentos, al lado, sí. La web leía
+las declaraciones del módulo y no lo que exporta, así que no sabía nada de una función reexportada o con otro nombre.
+
+### Arreglo
+
+Las dos tablas siguen la reexportación hasta el módulo que declara la función, hasta 8 saltos, en los cuatro motores.
+
+### Qué lo sujeta
+
+`corpus/modules_scope/marca_salida_por_capa.zy`, `reject/modules/06` y `07`, y `output_parameters_go_through_a_re_export`, en
+`call_arity.rs`.
