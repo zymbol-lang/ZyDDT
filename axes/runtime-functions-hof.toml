@@ -545,7 +545,9 @@ what   = "the same refusal on the path where the VM fuses the split and the filt
 expect = "ok"
 src    = """
 !? {
-    _q = "a,b,c"$/ ","$| (x -> 1)
+    // `x`, not a literal: what a literal answers is known before running, and
+    // that is a warning too, on a split as on any other list (GLB-191)
+    _q = "a,b,c"$/ ","$| (x -> x)
     >> [1][5] ¶
 } :! ##Type {
     >> "Type" ¶

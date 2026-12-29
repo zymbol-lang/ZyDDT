@@ -580,6 +580,22 @@ _value = 20
 """
 
 [[cell]]
+id      = "underscore-in-an-earlier-block-changes-nothing"
+premise = "MEM-6"
+expect  = "error"
+what    = "`_t` of a block is out of reach of the blocks inside it, whoever used the name before (GLB-204)"
+# The Rust analyser looked at the FIRST `_t` of the file, and found one that had
+# nothing to do with this block: `>> _t` ran. Without the first `?` it did not.
+src     = """
+? #1 { _t = 1
+>> _t }
+? #1 {
+    _t = 2
+    ? #1 { >> _t }
+}
+"""
+
+[[cell]]
 id      = "prefix-anchor-and-underscore-is-refused"
 premise = "MEM-6"
 what    = "`°_k`: the prefix anchors the value ABOVE the loop, where `_` makes it unreadable — refused before running"

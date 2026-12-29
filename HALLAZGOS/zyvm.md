@@ -2288,3 +2288,11 @@ Lo sujeta también `corpus/collections/edits_after_a_caught_error.zy`.
 **Motores:** `zyvm`
 
 Se cuenta una vez y se guarda. En la misma vuelta, `m[1>i]$~ c` escribe donde el texto está, y construía otro.
+
+## ZYVM-042 — `t$- v` se rechazaba sobre una tupla
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/grammar/operands.py`
+**Motores:** `zyvm` y `zyjsvm`
+
+El mensaje decía `requires an array, tuple, or string` y una tupla no valía. La v0.0.12 lo tiene. Lo sujeta `operands.py`.

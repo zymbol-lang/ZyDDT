@@ -11621,15 +11621,240 @@ bucle suelta la colección, que se quedaba en su registro.
 Si no se sabe el tipo de `x` (`x = mk(3)`), `$++` daba `String`, y el `?? x[1] { 1 => … }` siguiente era un error de
 tipos. Ahora el tipo sigue sin saberse. Lo sujeta `corpus/collections/append_two_then_match.zy`.
 
-## GLB-188 — `v |> f(_)#?`: los motores Rust lo rechazan y el navegador lo ejecuta
+## GLB-188 — `v |> f(_)#?`: los motores Rust lo rechazaban y el navegador lo aceptaba
 
-**Estado:** **ABIERTO** desde el 2026-12-29 — necesita decisión del autor
+**Estado:** **corregido 2026-12-29** — según la gramática escrita: una tubería acaba en sus argumentos
 **Encontrado por:** las sondas de GLB-184
 **Motores:** los cuatro: `zytw` y `zyvm` de un lado, `zyjs` y `zyjsvm` del otro
 
-| | Rust | navegador |
-|---|---|---|
-| `y = v \|> f(_)#?` | `unexpected token: '#?'` | lo ejecuta |
-| `y = (v \|> f(_))#?` | lo ejecuta | lo ejecuta |
+Ahora lo rechazan los cuatro. Sin paréntesis no se ve si `#?` pregunta por `f(_)` o por todo; `(v |> f(_))#?` lo dice.
+Al otro lado del `|>`, sin argumentos, los dos analizadores leen las mismas operaciones: al de Rust le faltaban `$+[`,
+`$-[`, `$^+`, `$^-` y `$^`.
 
-**Propuesta:** rechazarlo también en el navegador: sin paréntesis no se ve si `#?` pregunta por `f(_)` o por todo.
+De aquí salió la pregunta de cuántas formas más acepta uno solo de los dos analizadores, y la carpeta
+`zyquality/grammar/`, que encontró todo lo que sigue. Lo sujeta `reject/pipes/01_operation_after_the_arguments.zy`.
+
+## GLB-189 — `°`: seis maneras de no ponerse de acuerdo
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/grammar/mutate.py` y un generador de bucles con `°`
+**Motores:** los cuatro
+
+Con qué valor nace `x°` lo decidía cada motor por su cuenta (`x° = (x + 1)`, `x$++`), y un bucle que se deja con
+`@:fuera>` no olvidaba el `x°` de la vuelta anterior: `@:a k:1..3 { @ i:1..3 { x° += i  >> x  @:a> } }` escribía 1 2 3
+en la VM. Ahora el valor inicial sale de una sola función (`HotAssign::neutral`), y un nombre caliente nace cada vez que
+empieza su bucle. La cabecera del bucle se lee antes que lo que su cuerpo marca. `°_° = 5` hacía caer el lexer de Rust.
+
+Lo sujetan `probes/hot_names.txt` y `probes/words.txt`.
+
+## GLB-190 — El analizador olvidaba el tipo, o recordaba uno viejo, y rechazaba programas correctos
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/grammar/answers.py`
+**Motores:** `zytw` y `zyvm`, por su analizador; algunos casos también en el navegador
+
+```zymbol
+x = 1
+@ x:["a"] { }
+>> ["s", x] ¶        // rechazado: «Int» — el bucle ya había dejado un texto
+```
+
+Una asignación dentro de un bloque cambia el tipo donde el nombre nació; un `<~` se mira en su sitio, y no al final del
+archivo; y un tipo que no se sabe no cede ante el que sí. Lo sujeta `probes/types.txt`.
+
+## GLB-191 — Dentro de algunas operaciones el analizador no miraba nada
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/grammar/mutate.py`
+**Motores:** `zytw` y `zyvm`, por su analizador
+
+`f(s) { <~ s $/ nadie }` pasaba `zymbol check` y fallaba al ejecutarse: el nombre no existe. Lo mismo en los argumentos
+de una tubería y en otras operaciones cuyo tipo no dependía de sus partes. La v0.0.12 lo tiene.
+
+Lo sujeta `probes/types.txt`.
+
+## GLB-192 — Un nombre de la función no tapaba a la función del archivo que se llama igual
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/grammar/answers.py`
+**Motores:** `zytw` y `zyvm`, que rechazaban el programa, y `zyjsvm`, que llamaba a la otra
+
+Con una `f(a, b)` en el archivo, `g() { f = x -> x + 1  <~ f(2) }` se comprobaba contra ella: `expects 2 argument(s)`.
+MEM-2: el nombre es el de la función que corre, tenga lo que tenga; si no se puede llamar, `'f' is not a function`.
+
+Lo sujetan `probes/types.txt` y `probes/functions.txt`.
+
+## GLB-193 — Comas sin elemento, y símbolos de otra cosa, en patrones y grupos
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/grammar/mutate.py`
+**Motores:** `zytw` y `zyvm`; el navegador ya lo rechazaba en los patrones
+
+`[, b] = [1, 2]` se leía como `[b] = [1, 2]`, y `b` era la lista entera: una respuesta equivocada sin aviso, también en la
+v0.0.12. Saltar una posición se escribe `_`. En `m[[1>1] ; (2>3]]` cualquier signo valía por el `[`.
+
+Lo sujetan `reject/patterns/08_comma_with_no_item.zy` y `probes/patterns_and_loops.txt`.
+
+## GLB-194 — La VM calculaba con el tipo que la variable tuvo antes
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/grammar/answers.py`
+**Motores:** `zyvm` y `zyjsvm`
+
+```zymbol
+f(x) { <~ x }
+m = 1.5
+m = f(9007199254740993)
+>> m * 1 ¶           // …992: calculado como decimal
+m = "ab"
+m = f([1, 2, 3])
+>> m$[1..2] ¶        // «cannot slice [Int]»
+```
+
+El compilador elegía la instrucción por el último tipo visto, y un bucle, una rama o una llamada lo cambian. Ahora sólo
+se fía de lo que un valor intermedio es con seguridad. No cuesta velocidad: medido con callgrind sobre `fib_rec`,
+`mandelbrot` y `nqueens`. La v0.0.12 lo tiene.
+
+Lo sujeta `corpus/bugs/variable_takes_another_type.zy`.
+
+## GLB-195 — En la VM una función no veía una constante calculada
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/grammar/answers.py`
+**Motores:** `zyvm` y `zyjsvm`
+
+`K := 5 + 5` dentro de una función era `'K' is undefined`; `K := 10`, no. Una constante es global (MEM-1) se escriba como
+se escriba. La v0.0.12 lo tiene. Lo sujeta `corpus/functions/constant_that_is_computed.zy`.
+
+## GLB-196 — `_err` después de un `!?` anidado que no falló valía `##_`
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/grammar/answers.py`
+**Motores:** `zyvm` y `zyjsvm`; `zyjs` con varias cláusulas en medio
+
+Cada `!?` guardaba su error en un sitio propio y el `:!` de fuera pasaba a leer el de dentro. `_err` se asigna como
+cualquier nombre (MEM-7). La v0.0.12 lo tiene. Lo sujeta `corpus/errors/catchable/err_after_a_nested_handler.zy`.
+
+## GLB-197 — Un `<~` dentro de un `:>` no lo terminaba
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/grammar/answers.py`
+**Motores:** `zyvm` y `zyjsvm`
+
+`:> { <~ 2  >> "no" }` escribía `no`, con `zymbol check` avisando de que esa línea no se alcanza. El `<~` acaba el `:>`,
+y nada más: lo que la función devuelve no lo decide él (BUG-ZYB-011). Un `$!!` sobre un error, igual.
+
+Lo sujeta `corpus/errors/catchable/return_ends_the_cleanup.zy`.
+
+## GLB-198 — Una función desaparecía después de un bloque con una variable de su nombre
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/grammar/mutate.py` y `zyquality/grammar/answers.py`
+**Motores:** `zyjs`
+
+`r(a) { … }  @ 2 { r = 7 }  >> r(3)` daba `'r' is not a function`. La variable es del bloque y muere con él. Las dos
+VM lo hicieron mal también, unas horas, por la corrección de GLB-192: esa versión no se publicó. Lo sujetan `corpus/functions/name_of_a_block_variable.zy` y `probes/names.txt`.
+
+## GLB-199 — `:! ## Index` valía
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/grammar/mutate.py`
+**Motores:** `zytw` y `zyvm`
+
+Un tipo de error se escribe junto, como ya se exigía al construirlo y en un `??`. Los motores Rust lo aceptaban partido en
+un `:!`, incluso en dos líneas. Lo sujeta `reject/errors/06_kind_of_a_clause_written_apart.zy`.
+
+## GLB-200 — Una función leída como valor capturaba los nombres de quien la lee
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/grammar/answers.py`
+**Motores:** los cuatro
+
+```zymbol
+f(x) { <~ twice(x) + K }
+via(twice) { g = f  <~ g(twice) }     // «'twice' is not a function»
+```
+
+El `twice` que `f` llama pasaba a ser el parámetro de `via`, y MEM-2 dice que no: una función ve sus parámetros, sus
+nombres y las constantes. En `zyjs` se veía; en los otros tres la captura estaba también, tapada por otro error
+(GLB-192). Y en las dos VM una función que nombra una constante se compilaba otra vez como lambda: `h = f` y después
+`h == f` daba `#0`, y `>> f` escribía `<lambd/1>`. Eso está en la v0.0.12.
+
+Ahora no captura nada, y llamarla por un valor recorre el mismo camino que por su nombre. Lo sujeta
+`corpus/functions/a_function_value_captures_nothing.zy`.
+
+## GLB-201 — Una función de módulo llamada por un valor escribía en una copia del estado del módulo
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** las sondas de las anteriores
+**Motores:** `zytw` y `zyjs`
+
+`h = m::hand()  h(1)  h(1)` no movía el contador del módulo. El estado es del módulo y sus funciones lo comparten (MEM-4);
+la VM lo hacía bien. Lo sujeta `corpus/modules_scope/function_values_and_their_file.zy`.
+
+## GLB-202 — `v$+[1] 5$+[1] 6` insertaba el 6 en el 5
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/grammar/operands.py`
+**Motores:** `zytw` y `zyvm`
+
+`$+[i] requires an array, tuple, or string, got Int`: el elemento se leía hasta el final de la línea, cuando `v$+ 5$+ 6` son dos añadidos a `v`. Los
+dos `$+` se encadenan igual. Lo sujeta `probes/collections.txt`.
+
+## GLB-203 — Qué se calcula antes de decir que no
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/grammar/operands.py`, al preguntar por el orden (`say`, `boom`)
+**Motores:** los cuatro, cada uno en unas operaciones
+
+`5$/ f()` ¿llama a `f`? Según el motor. Ahora, en todas las operaciones: primero se calculan todas las partes, de
+izquierda a derecha, y después se mira si valen. En `$[a..b]` y `$-[a..b]` se mira antes la colección. Eran `$/`, `$~~` y
+`$+[i]` en `zyjs`, `$~~` y `$++` en el árbol, y los cortes en la VM.
+
+Lo sujeta la matriz entera: 179 formas, 27 126 respuestas iguales en los cuatro.
+
+## GLB-204 — La regla de `_x` se apagaba si otro bloque anterior ya usaba el nombre
+
+**Estado:** **corregido 2026-12-29** — según GUIDE § 4 y MEM-6
+**Encontrado por:** `zyquality/grammar/mutate.py --seed 43`, una sola vez en 23 359 programas
+**Motores:** `zytw` y `zyvm`, por su analizador
+
+```zymbol
+? #1 { _t = 1  >> _t }
+? #1 {
+    _t = 2
+    ? #1 { >> _t }       // tenía que rechazarse; sin la primera línea, se rechazaba
+}
+```
+
+El analizador buscaba el primer `_t` del archivo, y no el del bloque más cercano. La v0.0.12 lo tiene, y **un programa que
+corría puede rechazarse ahora**: en las aplicaciones había uno, `ZyEdit/src/history.zy`, que se arregló escribiendo `_` en
+las posiciones que no usa. El navegador ya lo rechazaba, y rechazaba de más: `@ _i:1..2` con otra `_i` fuera. Un iterador
+es de su bucle, y ahora vale en los cuatro.
+
+**Lo que queda, igual en los cuatro:** una función tampoco puede tener su propia `_x` si el archivo tiene otra, y con `x`
+sí puede.
+
+Lo sujetan `isolation/underscore-in-an-earlier-block-changes-nothing` y `probes/names.txt`.
+
+## GLB-205 — `0x||65| |`: el navegador partía la marca `||` en dos
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/grammar/mutate.py --words`
+**Motores:** `zyjs` y `zyjsvm`
+
+Escribía `0x41` donde los motores Rust rechazan. `||` y `|>` son una marca cada una, también detrás de `0x`, `#.2`, `#,` y
+las demás. De la misma lectura salieron la línea y la columna de `m[1][1]`, y mensajes que enseñaban nombres internos
+(`Expected RPAREN`, `BASHCLOSE`): de 146 rechazos con otras palabras en 8 946 quedan 77
+(`mutate.py --words`).
+
+Lo sujeta `probes/words.txt`.
+
+## GLB-206 — `x = (m[1])$~ 9` sólo valía en los motores Rust
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** las sondas de la edición con un rango, que ZyDDT dio en rojo
+**Motores:** `zyjs` y `zyjsvm`
+
+El sitio de una edición puede ir entre paréntesis. En el navegador lo lee ahora una sola función, `parseUpdate`. Lo sujeta
+`probes/collections.txt`.

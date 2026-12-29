@@ -182,6 +182,15 @@ a[1..2]$~ 9
 """
 
 [[cell]]
+id   = "a-group-that-opens-with-another-mark"
+what = "`m[[1>1] ; (2>1]]`: every group opens with `[`; any mark used to do (GLB-193)"
+expect = "error"
+src  = """
+m = [[1, 2], [3, 4]]
+>> m[[1>1] ; (2>1]] ¶
+"""
+
+[[cell]]
 id     = "edit-on-one-place-of-a-path"
 what   = "the control: without a range the same path is one place, and it is written"
 expect = "ok"

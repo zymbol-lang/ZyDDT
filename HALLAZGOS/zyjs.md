@@ -4140,16 +4140,15 @@ Lo sujeta `corpus/casts/number_text_of_many_digits.zy`.
 `@ v:x { … }` leía `x` como quien se la queda, y perdía la marca de dueño único. Ahora el bucle la toma prestada, como
 una llamada (GLB-117), y la devuelve al terminar.
 
-## ZYJS-087 — Quitar claves de un diccionario cierra el hueco moviendo las demás
+## ZYJS-087 — Quitar claves de un diccionario cerraba el hueco moviendo las demás
 
-**Estado:** **ABIERTO** desde el 2026-12-29 — lo declaran `KNOWN` en `zyquality/cost/sweep.py` y `WALKING` en `mix.py`
-**Encontrado por:** `zyquality/cost/sweep.py`; es la parte de GLB-183 que queda
-**Motores:** `zyjs`, el segundo motor de la web. `zyjsvm`, el de por defecto, es lineal
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/cost/sweep.py`; es la parte de GLB-183 que quedaba
+**Motores:** `zyjs`, el segundo motor de la web
 
-Las claves y los valores son dos listas. Desde ZYJS-084 se mueve el lado más corto, y aun así 64 000 claves, la más vieja
-primero, tardan 4,6 s; `zyjsvm`, 0,3 s. Dejar el hueco, como en GLB-183, toca los 73 sitios que leen esas listas.
-
-**Propuesta:** no tocarlo mientras no aparezca un programa del playground al que le pase.
+Las claves y los valores son dos listas, y quitar una movía el lado más corto: 64 000 claves tardaban 4,6 s. La clave
+quitada deja ahora un hueco, como en GLB-183, y las listas se cierran cuando los huecos son la mitad. Lo sujetan
+`growth/forget-the-oldest-key`, `sweep.py` y `mix.py`, ya sin declararlo.
 
 ## ZYJS-088 — `m[1>i]$~ c` hacía una lista con todos los caracteres del texto para escribir uno
 
@@ -4177,3 +4176,114 @@ recuerda ahora cuál es la más vieja. 128 000 claves: de 4,3 s a 0,6 s.
 `x[1]$+ v` se hacía donde está desde ZYJS-083, y `x[1>2]$+ v`, `x["b">2>i]$~ (x["b">2>i] + 1)` y `d.a$-["k"]`, no: una
 ruta de varios pasos no contaba como un operando que sólo lee, y quitar una clave no contaba como edición de un elemento.
 8 000 vueltas pasan de 1,1 s a 0,3 s, casi todo arranque.
+
+## ZYJS-091 — Una `}` de más terminaba el programa en silencio
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/grammar/mutate.py`
+**Motores:** `zyjs` y `zyjsvm`
+
+Lo de antes se ejecutaba como si fuera todo y lo de después no se leía. Ahora es el error de los motores Rust.
+
+## ZYJS-092 — `[10, 20 30]` y `["a" 1, 2]` pasaban la comprobación de tipos
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/grammar/answers.py`
+**Motores:** `zyjs` y `zyjsvm`, por su analizador
+
+El navegador tenía seis funciones que deducían el tipo de una expresión, y cada una se paraba en una distinta. Es una
+sola, `typeOf`, y con ella el analizador dice lo que el de Rust. Lo sujeta `probes/types.txt`.
+
+## ZYJS-093 — `@n { }` era un bucle con etiqueta y sin final
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/grammar/mutate.py`
+**Motores:** `zyjs` y `zyjsvm`
+
+La etiqueta pegada, `@outer`, salió del lenguaje en la v0.0.4 y este lexer la conservaba: `@n { … }`, que son `n` vueltas,
+no terminaba. Lo sujeta `reject/loops/05_label_without_the_colon.zy`.
+
+## ZYJS-094 — `5 |> mk(_)` llamaba también a la función que `mk` devuelve
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/grammar/answers.py`
+**Motores:** `zyjs` y `zyjsvm`
+
+Daba `6` donde los motores Rust dan la función. Lo sujeta `probes/pipes.txt`.
+
+## ZYJS-095 — Un `>>` seguía en la línea siguiente si empezaba por `$` o `#`
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/grammar/mutate.py`
+**Motores:** `zyjs` y `zyjsvm`
+
+Un elemento de `>>` acaba con su línea. Lo sujeta `reject/output/05_operation_on_the_next_line.zy`.
+
+## ZYJS-096 — Un patrón `> 9` contra un texto caía en `_`
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/grammar/operands.py`
+**Motores:** `zyjs`
+
+Es la comparación de siempre, con su rechazo. Lo sujeta `operands.py`.
+
+## ZYJS-097 — `..` fuera de sitio se rechazaba de cinco maneras
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/grammar/mutate.py` `--words`
+**Motores:** `zyjs` y `zyjsvm`
+
+Ahora, como en Rust: `ranges can only be used in for-each loops`, donde empieza el rango. Lo sujeta
+`probes/patterns_and_loops.txt`.
+
+## ZYJS-098 — El lexer tiraba los caracteres que no conocía
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/grammar/mutate.py` `--marks`
+**Motores:** `zyjs` y `zyjsvm`
+
+`>> 3 $ 4` escribía `34`. Un carácter sin significado es un error, como en Rust. Lo sujetan
+`reject/output/06_character_with_no_meaning.zy` y las 7 254 combinaciones de `--marks`.
+
+## ZYJS-099 — Los límites de `$[…]` y `$-[…]` admitían cualquier expresión
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/grammar/mutate.py`
+**Motores:** `zyjs` y `zyjsvm`
+
+`a$-[5 > 1]` pasaba el analizador y fallaba al ejecutarse. Son una suma, como dice ahora también la gramática; lo demás va entre paréntesis. Lo sujeta
+`probes/collections.txt`.
+
+## ZYJS-100 — `base += 1` dentro de una función leía el `base` del archivo sin que el analizador lo dijera
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/grammar/mutate.py`
+**Motores:** `zyjs` y `zyjsvm`, por su analizador
+
+Es una lectura, y MEM-2 la prohíbe, como en `base = base + 1`. Lo sujeta `probes/functions.txt`.
+
+## ZYJS-101 — Asignar una vez el nombre de una función apagaba la cuenta de argumentos de todas sus llamadas
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/grammar/mutate.py`
+**Motores:** `zyjs` y `zyjsvm`, por su analizador
+
+Y un parámetro con ese nombre no la apagaba para él: `g(r) { <~ r() }` se rechazaba, también en Rust (GLB-192). Ahora manda lo que el nombre es donde
+se llama. Lo sujeta `probes/functions.txt`.
+
+## ZYJS-102 — Una lambda no capturaba un nombre que sólo aparece en `b += x`
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** las sondas de ZYJS-100
+**Motores:** `zyjs`
+
+Fallaba con `'b' is undefined`. Lo sujeta `probes/functions.txt`.
+
+## ZYJS-103 — En la página, `>>~` sin columna o sin fila no escribía nada
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** la lectura del código, al corregir su sitio
+**Motores:** la página del playground
+
+Un texto sin sitio se pintaba en ninguna parte. Ahora sigue donde estaba, como en una terminal. Y `>>~` admite el sitio
+leído de una tupla o un campo (`d.at`, `ps[1]`), como en Rust.

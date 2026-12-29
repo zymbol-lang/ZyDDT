@@ -1171,3 +1171,24 @@ Lo sujetan `mix.py` (`text caught set`) y `corpus/collections/text_inside_is_cha
 
 La forma con patrón evaluaba lo que recorre una vez para saber si es un diccionario y otra para recorrerlo: lo que `f`
 imprime salía dos veces. Lo sujeta `corpus/collections/loop_reads_its_iterable_once.zy`.
+
+## ZYTW-023 — `x$!!` dentro de una expresión no salía de la función hasta terminarla
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/grammar/answers.py`
+**Motores:** `zytw`
+
+`f(x) { <~ x$!! + 1 }` fallaba sumando `Error` y `Int`, y `f(x$!!, h())` llamaba a `h`. La v0.0.12 lo tiene. Lo sujeta
+`corpus/errors/catchable/propagate_leaves_the_expression.zy`.
+
+## ZYTW-024 — Una función pasada a un módulo llamaba a la del módulo con el mismo nombre
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** las sondas de las anteriores
+**Motores:** `zytw`
+
+Con `double` en el archivo y otra en el módulo, `m::apply(x -> double(x), 4)` daba **1004 en lugar de 8, sin error**. Y una
+lambda que salía de un módulo no encontraba las funciones del suyo. El árbol buscaba en la tabla del archivo que corría;
+cada función lleva ahora la del archivo donde se escribió, como ya llevaba sus alias (BUG-ZYB-001).
+
+Lo sujeta `corpus/modules_scope/function_values_and_their_file.zy`.
