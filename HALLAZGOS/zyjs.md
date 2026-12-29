@@ -4130,3 +4130,50 @@ Un texto que escribe un entero fuera de rango se queda en texto (BUG-TET-009). `
 de convertirlo, y con 400 cifras la conversión da infinito. Ahora mira las cifras.
 
 Lo sujeta `corpus/casts/number_text_of_many_digits.zy`.
+
+## ZYJS-086 — Recorrer una colección hacía que la edición siguiente la copiase
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** el repaso de `zymbol.js` para GLB-186
+**Motores:** `zyjs`
+
+`@ v:x { … }` leía `x` como quien se la queda, y perdía la marca de dueño único. Ahora el bucle la toma prestada, como
+una llamada (GLB-117), y la devuelve al terminar.
+
+## ZYJS-087 — Quitar claves de un diccionario cierra el hueco moviendo las demás
+
+**Estado:** **ABIERTO** desde el 2026-12-29 — lo declaran `KNOWN` en `zyquality/cost/sweep.py` y `WALKING` en `mix.py`
+**Encontrado por:** `zyquality/cost/sweep.py`; es la parte de GLB-183 que queda
+**Motores:** `zyjs`, el segundo motor de la web. `zyjsvm`, el de por defecto, es lineal
+
+Las claves y los valores son dos listas. Desde ZYJS-084 se mueve el lado más corto, y aun así 64 000 claves, la más vieja
+primero, tardan 4,6 s; `zyjsvm`, 0,3 s. Dejar el hueco, como en GLB-183, toca los 73 sitios que leen esas listas.
+
+**Propuesta:** no tocarlo mientras no aparezca un programa del playground al que le pase.
+
+## ZYJS-088 — `m[1>i]$~ c` hacía una lista con todos los caracteres del texto para escribir uno
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** el mensaje de `m[1>0]$~ 'z'`, que en este motor era otro: `string index out of bounds: index 0`
+**Motores:** `zyjs`
+
+40 000 escrituras tardan 0,35 s. Lo sujeta `corpus/collections/text_inside_is_characters.zy`, también para el mensaje.
+
+## ZYJS-089 — En `zyjsvm`, pedir la clave más vieja pasaba por encima de todas las borradas
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** la medida de GLB-183 en los cuatro motores
+**Motores:** `zyjsvm`
+
+Un `Map` de V8 guarda el sitio de las claves quitadas, y quien empieza a recorrerlo pasa por ellos. El diccionario
+recuerda ahora cuál es la más vieja. 128 000 claves: de 4,3 s a 0,6 s.
+
+## ZYJS-090 — Editar un elemento a dos niveles, leyéndolo, lo copiaba en cada vuelta
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/cost/mix.py --clock`, en su primera ejecución: doce celdas de 196
+**Motores:** `zyjs`
+
+`x[1]$+ v` se hacía donde está desde ZYJS-083, y `x[1>2]$+ v`, `x["b">2>i]$~ (x["b">2>i] + 1)` y `d.a$-["k"]`, no: una
+ruta de varios pasos no contaba como un operando que sólo lee, y quitar una clave no contaba como edición de un elemento.
+8 000 vueltas pasan de 1,1 s a 0,3 s, casi todo arranque.

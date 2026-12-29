@@ -2260,3 +2260,31 @@ de instrucciones.
 
 El corpus no puede: lo que se imprime es lo mismo. `zyquality/cost/` tenía un caso por cada defecto conocido, y éste no
 lo era. `sweep.py` escribe el producto de formas y sitios, y desde hoy tiene las celdas `mixed/*`.
+
+## ZYVM-039 — Después de un error capturado, la edición siguiente copiaba la colección
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/cost/mix.py`, los pares `caught` con cualquier edición
+**Motores:** `zyvm` y `zyjsvm`
+
+El error salta por encima de las instrucciones que sueltan los registros, y uno de ellos seguía teniendo la colección.
+Al aterrizar en `:!`, los registros que el cuerpo pudo dejar ocupados se sueltan. No cuesta nada donde no hay error.
+
+## ZYVM-040 — `m[1]$~ (m[1]$+ a$+ b)` copiaba `m[1]`
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/cost/mix.py`, `build two`
+**Motores:** los cuatro
+
+La mitad que faltaba de GLB-182: varios añadidos en una línea ya se hacían sobre un nombre, y no sobre un elemento.
+Cada valor se comprueba antes de añadir ninguno, así que un rechazo deja la colección como estaba.
+
+Lo sujeta también `corpus/collections/edits_after_a_caught_error.zy`.
+
+## ZYVM-041 — `t$-[i:n]` y `t$-[i..j]` contaban los caracteres del texto en cada llamada
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** leyendo la VM; `--count` no lo ve, porque no copia nada, y de ahí salió `mix.py --walks`
+**Motores:** `zyvm`
+
+Se cuenta una vez y se guarda. En la misma vuelta, `m[1>i]$~ c` escribe donde el texto está, y construía otro.

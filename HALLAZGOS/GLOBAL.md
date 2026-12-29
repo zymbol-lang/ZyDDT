@@ -11526,7 +11526,7 @@ así que un rechazo llega en el mismo punto que antes; después se añaden todos
 
 ## GLB-183 — Quitar una clave de un diccionario mueve todas las que van detrás
 
-**Estado:** **ABIERTO** desde el 2026-12-29 — necesita decisión del autor: cambia la estructura del diccionario
+**Estado:** **corregido 2026-12-29** — aprobado por el autor el mismo día: «Continuemos con las recomendaciones»
 **Encontrado por:** `zyquality/cost/sweep.py`, la revisión de costes cuadráticos que pidió el autor
 **Motores:** `zyvm` y `zytw`. `zyjsvm` guarda un `Map` de JavaScript y es lineal; `zyjs` es lineal en los extremos
 
@@ -11548,11 +11548,25 @@ Quitar la última clave ya es inmediato. El orden de las claves es el de llegada
 mismo que añadir. `Dict` (`zymbol_common::nest`) deja de ser un `IndexMap`, y hay que volver a medir la lectura
 `d["k"]`, que es el camino que GLB-132 y foldhash optimizaron.
 
-Lo declara `KNOWN` en `sweep.py`.
+### Cómo quedó
+
+`Dict` es de Zymbol (`zymbol_common::dict`): una lista de huecos en orden de llegada y una tabla de `hashbrown` que dice
+en cuál está cada clave. Quitar deja el hueco vacío; cuando más de la mitad lo están, se cierran todos a la vez.
+
+| 64 000 claves | antes | ahora |
+|---|---:|---:|
+| `zyvm` | 10,9 s | 0,04 s |
+| `zytw` | | 0,11 s |
+
+Leer `d["k"]` cuesta entre un 1 % y un 7 % más de instrucciones que en la v0.0.12 en la VM, y entre un 3 % y un 5 % en
+el árbol (valgrind; en esa cuenta entran también los demás cambios de la v0.0.13). `zyjs` sigue abierto en su propia
+ficha, [`ZYJS-087`](zyjs.md).
+
+Lo sujetan `growth/forget-the-oldest-key`, `mix.py` y `corpus/named_tuples/dict_forgets_and_walks.zy`.
 
 ## GLB-184 — `y = v#?[1]`: los motores Rust lo rechazan y el navegador lo ejecuta
 
-**Estado:** **ABIERTO** desde el 2026-12-29 — necesita decisión del autor
+**Estado:** **corregido 2026-12-29** — aprobado por el autor el mismo día
 **Encontrado por:** las sondas de ZYJS-085
 **Motores:** los cuatro: `zytw` y `zyvm` de un lado, `zyjs` y `zyjsvm` del otro
 
@@ -11565,3 +11579,57 @@ Lo declara `KNOWN` en `sweep.py`.
 `GUIDE.md` y `LLM.md` enseñan la forma sólo dentro de `>>`. Hoy se escribe `m = v#?` y después `m[1]`.
 
 **Propuesta:** aceptarla en Rust: la forma ya existe, y que valga según dónde se escriba es lo que sorprende.
+
+Hecho: después de una operación `$` o `#?`, un `[` o un `.` en la misma línea sigue la expresión, como ya seguía un `(`.
+Con ello valen también `v$[1..2][1]` y `v$-[1][1]`, que `>>` y el navegador ya aceptaban. `v$#[1]` se sigue rechazando.
+
+Lo sujeta `corpus/collections/result_is_indexed.zy`.
+
+## GLB-185 — El mensaje de una clave que no está las nombraba todas
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar; el texto del mensaje cambia a partir de 21 claves
+**Encontrado por:** `zyquality/cost/mix.py`, `dict caught`
+**Motores:** los cuatro
+
+Un programa que pregunta con `!? { d[k] } :! ##Key` escribía en cada fallo la lista entera. Ahora nombra las veinte
+primeras y dice cuántas más hay: `available: k1, k2, …, k20 and 10 more`.
+
+Lo sujetan `mix.py` y `corpus/named_tuples/dict_forgets_and_walks.zy`.
+
+## GLB-186 — Un bucle que mira el primer elemento y se va los preparaba todos
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/cost/mix.py`, `walk one` y `forget oldest`
+**Motores:** los cuatro, cada uno en unas formas: el árbol en todas; `zyvm` y `zyjsvm` con diccionarios y con textos de
+tipo no conocido; `zyjs` con diccionarios y textos
+
+```zymbol
+@ k:d { oldest = k
+    @! }          // la única manera de pedir la clave más vieja
+```
+
+El bucle hacía antes una lista con todas las claves o todos los caracteres. Ahora pide uno en cada vuelta: en la VM,
+`IterOver`, `IterNext` e `IterNextPair` ocupan el sitio de `StrChars`, `StrCharNext` e `IterPairs`. Y al terminar, el
+bucle suelta la colección, que se quedaba en su registro.
+
+## GLB-187 — `x$++ 7 8` hacía creer al analizador que `x` es un texto
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar: rechazaba un programa correcto
+**Encontrado por:** `zyquality/cost/mix.py --answers`: los motores Rust rechazaban lo que el navegador ejecuta
+**Motores:** `zytw` y `zyvm`, por su analizador
+
+Si no se sabe el tipo de `x` (`x = mk(3)`), `$++` daba `String`, y el `?? x[1] { 1 => … }` siguiente era un error de
+tipos. Ahora el tipo sigue sin saberse. Lo sujeta `corpus/collections/append_two_then_match.zy`.
+
+## GLB-188 — `v |> f(_)#?`: los motores Rust lo rechazan y el navegador lo ejecuta
+
+**Estado:** **ABIERTO** desde el 2026-12-29 — necesita decisión del autor
+**Encontrado por:** las sondas de GLB-184
+**Motores:** los cuatro: `zytw` y `zyvm` de un lado, `zyjs` y `zyjsvm` del otro
+
+| | Rust | navegador |
+|---|---|---|
+| `y = v \|> f(_)#?` | `unexpected token: '#?'` | lo ejecuta |
+| `y = (v \|> f(_))#?` | lo ejecuta | lo ejecuta |
+
+**Propuesta:** rechazarlo también en el navegador: sin paréntesis no se ve si `#?` pregunta por `f(_)` o por todo.

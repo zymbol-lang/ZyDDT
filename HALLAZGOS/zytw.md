@@ -1151,3 +1151,23 @@ con `s$-[-1]` pedía 1 026 MB; ahora, 44 KB. La mitad del árbol de [`ZYVM-036`]
 elemento de una lista o de un registro se edita donde está.
 
 Lo sujetan `sweep.py` (`text/*`, `record/*`) y `corpus/collections/edit_in_place_leaves_copies_alone.zy`.
+
+## ZYTW-021 — `m[1>i]` sobre un texto daba un texto de uno, y no un carácter
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar: los otros tres motores ya daban el carácter
+**Encontrado por:** `zyquality/cost/mix.py --answers`
+**Motores:** `zytw`, también en la v0.0.12 publicada
+
+`m[1>2] == 'b'` era falso con `m = ["abc"]`. Y `m[1>i]$~ 'x'` copiaba el texto en cada escritura: 515 MB, ahora 0,4. Una
+escritura que se rechaza (`m[1>0]$~ 'x'`) también listaba el texto entero antes de decir que no.
+
+Lo sujetan `mix.py` (`text caught set`) y `corpus/collections/text_inside_is_characters.zy`.
+
+## ZYTW-022 — `@ (a, b):f()` llamaba a `f` dos veces
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** la lectura del bucle para GLB-186
+**Motores:** `zytw`
+
+La forma con patrón evaluaba lo que recorre una vez para saber si es un diccionario y otra para recorrerlo: lo que `f`
+imprime salía dos veces. Lo sujeta `corpus/collections/loop_reads_its_iterable_once.zy`.
