@@ -4090,3 +4090,43 @@ Lo sujetan dos celdas `…-iterator-named-like-a-file-variable` de `isolation`, 
 quedaba fuera, y dos valores juntos se unen en un texto. `>>` iba por otro camino y acertaba.
 
 Lo sujeta `zyquality/corpus/lambdas/called_where_written.zy`.
+
+## ZYJS-083 — Un elemento de una colección no se podía editar donde está
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/cost/sweep.py`, la revisión de costes cuadráticos que pidió el autor
+**Motores:** `zyjs`
+
+Desde GLB-140 una variable es dueña de su colección (`own`) y la edita en su sitio, pero de lo que hay dentro no se
+sabía nada, así que `d.a$+ v`, `m[1]$+ v`, `m[1>i]$~ v` y quitar claves de un diccionario copiaban. Ahora un elemento
+lleva el nombre de la única colección que lo tiene (`by`); vale sólo mientras todos los niveles de arriba son también
+de un dueño, y se pierde en cuanto alguien recibe el elemento.
+
+También se perdía al dueño con sólo dar la colección a una función, compararla o cortarla: `y = f(x)` y después `x$+ v`
+la copiaba en cada vuelta. Ahora la colección se **presta** mientras dura la llamada, y vuelve a ser de su variable si
+la función ni la guardó ni la devolvió.
+
+El riesgo es escribir en una colección que otro nombre todavía ve. Se buscó con programas aleatorios que comparten,
+leen y editan: 1 900 en los cuatro motores, y 4 000 en los dos Rust contra la v0.0.12 publicada. Ninguna diferencia.
+Quitando a propósito cada una de las tres protecciones, la misma prueba encuentra el fallo.
+
+## ZYJS-084 — Quitar del final de un texto, buscar una clave, sustituir y leer un fichero por partes recorrían todo
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** el mismo barrido
+**Motores:** `zyjs`; leer un fichero por partes, también `zyjsvm`
+
+`s$-[-1]`, `s$#` después de añadir, `d$? k`, `s$~~["a":"b"]` e `io::read_lines` o `io::read_bytes_at` en un bucle. El
+texto guarda ahora cuántos caracteres tiene y lo pasa a su sucesor; `$?` usa el índice de claves que ya usaba la
+lectura; `$~~` hace una sola pasada; y el fichero se convierte a bytes una vez y no en cada llamada.
+
+## ZYJS-085 — `#|t|` leía como Float infinito un texto de más de 308 cifras
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar: los dos motores Rust y `zyjsvm` ya coincidían
+**Encontrado por:** `zyquality/cost/sweep.py`, que además del coste compara las respuestas (`op/number`)
+**Motores:** `zyjs`
+
+Un texto que escribe un entero fuera de rango se queda en texto (BUG-TET-009). `zyjs` preguntaba si era entero después
+de convertirlo, y con 400 cifras la conversión da infinito. Ahora mira las cifras.
+
+Lo sujeta `corpus/casts/number_text_of_many_digits.zy`.

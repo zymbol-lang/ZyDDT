@@ -11504,3 +11504,64 @@ Las dos tablas siguen la reexportación hasta el módulo que declara la función
 
 `corpus/modules_scope/marca_salida_por_capa.zy`, `reject/modules/06` y `07`, y `output_parameters_go_through_a_re_export`, en
 `call_arity.rs`.
+
+## GLB-181 — `s = "{s}x"` copiaba el texto entero en cada vuelta
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar: es `s = s "x"` escrito de otra manera
+**Encontrado por:** `zyquality/cost/sweep.py`, la revisión de costes cuadráticos que pidió el autor
+**Motores:** los cuatro
+
+16 000 vueltas pedían 515 MB en `zyvm` y 771 MB en `zytw`; ahora 2,2 MB y 3,0 MB. Se escribe sobre el texto cuando la
+interpolación empieza por la misma variable.
+
+## GLB-182 — `a = a$+ x$+ y` copiaba la lista una vez por elemento
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** el mismo barrido
+**Motores:** los cuatro
+
+Es la forma que enseña `GUIDE.md` para añadir varios. 16 000 vueltas pedían 24 579 MB en `zyvm` y 12 288 MB en
+`zytw`; ahora 3,2 MB y 4,2 MB. Los elementos se evalúan en orden y cada uno se comprueba donde lo comprobaría su `$+`,
+así que un rechazo llega en el mismo punto que antes; después se añaden todos a la lista donde está.
+
+## GLB-183 — Quitar una clave de un diccionario mueve todas las que van detrás
+
+**Estado:** **ABIERTO** desde el 2026-12-29 — necesita decisión del autor: cambia la estructura del diccionario
+**Encontrado por:** `zyquality/cost/sweep.py`, la revisión de costes cuadráticos que pidió el autor
+**Motores:** `zyvm` y `zytw`. `zyjsvm` guarda un `Map` de JavaScript y es lineal; `zyjs` es lineal en los extremos
+
+```zymbol
+@ i:1..n { d$-["k{i}"] }     // de la más vieja a la más nueva, como un servicio que olvida sesiones
+```
+
+| claves | `zyvm` | `zyjsvm` | Python |
+|---:|---:|---:|---:|
+| 1 000 | 13 ms | | |
+| 8 000 | 114 ms | | |
+| 64 000 | 10,9 s | 0,23 s | 0,013 s |
+
+Los tiempos de los motores son los del programa entero, que también añade las claves; el de Python es sólo el borrado.
+Quitar la última clave ya es inmediato. El orden de las claves es el de llegada (GLB-132), y por eso se usa
+`shift_remove`: cierra el hueco moviendo las de detrás y corrige la posición de cada una.
+
+**Propuesta:** lo que hace Python: dejar el hueco, y compactar cuando los huecos sean la mitad. Quitar cuesta entonces lo
+mismo que añadir. `Dict` (`zymbol_common::nest`) deja de ser un `IndexMap`, y hay que volver a medir la lectura
+`d["k"]`, que es el camino que GLB-132 y foldhash optimizaron.
+
+Lo declara `KNOWN` en `sweep.py`.
+
+## GLB-184 — `y = v#?[1]`: los motores Rust lo rechazan y el navegador lo ejecuta
+
+**Estado:** **ABIERTO** desde el 2026-12-29 — necesita decisión del autor
+**Encontrado por:** las sondas de ZYJS-085
+**Motores:** los cuatro: `zytw` y `zyvm` de un lado, `zyjs` y `zyjsvm` del otro
+
+| | Rust | navegador |
+|---|---|---|
+| `>> v#?[1] ¶` | `###` | `###` |
+| `y = v#?[1]` | `unexpected '[' at statement level` | `###` |
+| `y = (v#?[1])` | `expected ')' to close grouped expression` | `###` |
+
+`GUIDE.md` y `LLM.md` enseñan la forma sólo dentro de `>>`. Hoy se escribe `m = v#?` y después `m[1]`.
+
+**Propuesta:** aceptarla en Rust: la forma ya existe, y que valga según dónde se escriba es lo que sorprende.

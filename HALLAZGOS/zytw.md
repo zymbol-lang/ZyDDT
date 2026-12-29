@@ -1139,3 +1139,15 @@ Lo que cuesta es una reserva más al crear una función o un error como valor.
 ### Qué lo sujeta
 
 La prueba `a_value_is_as_large_as_a_string` de `zymbol-interpreter/src/lib.rs`.
+
+## ZYTW-020 — Añadir a un texto por una de sus otras formas lo copiaba entero
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** `zyquality/cost/sweep.py`, la revisión de costes cuadráticos que pidió el autor
+**Motores:** `zytw`
+
+`s = s x` se escribía sobre el texto; `s = s$++ x`, `s = (s x)` y `s$-[-1]` construían otro. Vaciar un texto de 16 000
+con `s$-[-1]` pedía 1 026 MB; ahora, 44 KB. La mitad del árbol de [`ZYVM-036`](zyvm.md) se corrigió a la vez: el
+elemento de una lista o de un registro se edita donde está.
+
+Lo sujetan `sweep.py` (`text/*`, `record/*`) y `corpus/collections/edit_in_place_leaves_copies_alone.zy`.

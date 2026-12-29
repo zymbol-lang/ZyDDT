@@ -2204,3 +2204,59 @@ programa que construye bytes desde D-22.
 ZYVM-023 y ZYVM-034, por la otra forma de añadir. `--count` decía `copied=0`: ese contador no ve las copias de texto.
 
 Lo sujeta el caso de coste `growth/append-text`.
+
+## ZYVM-036 — Editar una lista que vive en un registro o en una fila la copiaba entera
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar: el resultado es el mismo valor
+**Encontrado por:** `zyquality/cost/sweep.py`, la revisión de costes cuadráticos que pidió el autor
+**Motores:** `zyvm` y `zytw`; en `zyjs` es [`ZYJS-083`](zyjs.md)
+
+`d.a$+ v` se compila como `d$~["a"] (d.a$+ v)`: mientras se añade, la lista la tienen dos, `d` y el temporal que la
+leyó, y con dos dueños se copia. Es la forma en que casi todo programa guarda su estado.
+
+| pedido con `--count`, 16 000 vueltas | v0.0.12 `zyvm` | v0.0.12 `zytw` | ahora `zyvm` | ahora `zytw` |
+|---|---:|---:|---:|---:|
+| `d.a$+ i` | 6 148 MB | 6 146 MB | 4,4 MB | 2,9 MB |
+| `m[1]$+ i` | 6 149 MB | 6 147 MB | 4,4 MB | 3,1 MB |
+| `d.t$++ "a"` | 389 MB | 388 MB | 4,0 MB | 3,7 MB |
+
+La instrucción `DetachAt` hace que el sitio suelte el elemento justo antes de editarlo. Si la edición se rechaza, el
+elemento vuelve a su sitio antes de que nadie pueda verlo.
+
+Lo sujetan `sweep.py` (`rows/*`, `record/*`) y `corpus/collections/edit_in_place_leaves_copies_alone.zy`.
+
+## ZYVM-037 — `$++`, quitar e insertar sobre un texto lo rehacían entero
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** la prueba de carga de `std/web` con ficheros enviados a trozos (`zyquality/load/`)
+**Motores:** `zyvm`; quitar e insertar, también `zytw`
+
+`s = s x` y `s$+ x` ya se escribían en el búfer (ZYVM-023, 034 y 035); `s$++ x`, la tercera manera de escribir lo
+mismo, no. 16 000 vueltas pedían 387 MB, ahora 2,3 MB; vaciar un texto con `s$-[-1]`, 1 028 MB, ahora 2,2 MB.
+
+En la misma medida apareció que pasar de bytes a texto (`Char` 0x00–0xFF) y al revés iba carácter a carácter. Las dos
+funciones tenían una copia en cada crate; hoy hay una, `zymbol_common::native`, y recorre el texto sin saltos.
+
+## ZYVM-038 — Leer un elemento dejaba la lista en un registro, y la edición siguiente la copiaba
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** la misma revisión. Ninguna celda lo preguntaba: el barrido hacía crecer o leía, nunca las dos cosas
+**Motores:** `zyvm` y `zyjsvm`, que compila lo mismo. `zytw` era lineal
+
+```zymbol
+push(v) { X$+ v }
+go(n) { @ _i:1..n { push(X[-1] + 1) } }
+```
+
+16 000 vueltas pedían 6 147 MB en la VM y ahora 8 MB. `X[-1]` carga el estado del módulo en un temporal, y el temporal
+lo guardaba hasta el final de la sentencia: un dueño más mientras `push` edita. Pasaba igual con `d.a[1]`, que deja
+`d.a` en otro.
+
+El resultado se escribe ahora **encima** del temporal que tenía la colección, que así la suelta sin ninguna
+instrucción más; donde no se puede, se suelta con un `LoadUnit`. En los programas de `bench/`, entre +0,00 % y +0,35 %
+de instrucciones.
+
+### Por qué no lo vio nadie
+
+El corpus no puede: lo que se imprime es lo mismo. `zyquality/cost/` tenía un caso por cada defecto conocido, y éste no
+lo era. `sweep.py` escribe el producto de formas y sitios, y desde hoy tiene las celdas `mixed/*`.
