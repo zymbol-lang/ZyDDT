@@ -220,3 +220,25 @@ f = e
 e[1]$~ 99
 >> f " " e ¶
 """
+
+# ── A `$` chain reads from left to right (GLB-207, 2026-12-30) ──────────────
+
+[[cell]]
+id      = "split-search-and-repeat-chain"
+expect  = "ok"
+what    = "the value of `$/`, `$??`, `$?` and `$*` ends at the next `$`, as that of `$+` does"
+src     = """
+s = "a,b,c"
+>> (s$/ ","$#) " " (s$/ ","$> (p -> "{p}!")) ¶
+>> ([5, 1, 5]$?? 5$#) " " ("ab"$* 2$- "a") ¶
+>> ([5, 1]$? 1#?) ¶
+"""
+
+[[cell]]
+id      = "operand-with-its-own-operator"
+expect  = "ok"
+what    = "and a value that needs a `$` of its own is written in parentheses"
+src     = """
+s = "abc"
+>> ("="$* (s$#)) " " ([1, 3]$? (s$#)) " " ([3, 1, 3]$?? (s$#)) ¶
+"""

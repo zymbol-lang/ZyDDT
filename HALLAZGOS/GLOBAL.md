@@ -11861,7 +11861,7 @@ El sitio de una edición puede ir entre paréntesis. En el navegador lo lee ahor
 
 ## GLB-207 — `a$- 1$- 2` se leía `a$- (1$- 2)`
 
-**Estado:** **corregido 2026-12-29** — decidido por el autor
+**Estado:** **corregido 2026-12-29**, y el 2026-12-30 en `$?`, `$??`, `$/` y `$*` — decidido por el autor
 **Encontrado por:** `zyquality/grammar/`, al comparar lo que dice la GUIDE con lo que hacen los motores
 **Motores:** los cuatro
 
@@ -11872,10 +11872,15 @@ va entre paréntesis: `a$- (b$#)`. Como sentencia, `v$- 1$- 2` se rechaza igual 
 
 Ningún programa de los 4 057 del espacio de trabajo lo usaba.
 
-**Lo que queda, igual en los cuatro:** `$?`, `$??`, `$/` y `$*` se siguen llevando el `$` siguiente: `s$/ ","$#` se lee
-`s$/ (","$#)` y falla. La gramática dice que todos los `$` se leen de izquierda a derecha.
+**Lo que quedaba, hecho el 2026-12-30:** `$?`, `$??`, `$/` y `$*` también se llevaban el `$` siguiente. `s$/ ","$#` se leía
+`s$/ (","$#)` y fallaba; `a$?? 1#?` buscaba el tipo de `1` y devolvía `[]`. Comparado el árbol de los 4 068 programas del
+espacio de trabajo antes y después, cambia uno: la celda `filter-after-split-predicate-not-a-bool-is-a-type-error`, que
+estaba verde sin probar lo que dice. Escrita `"a,b,c"$/ ","$| (x -> x)`, filtraba el separador; ahora filtra los trozos.
 
-Lo sujeta `probes/collections.txt`.
+**Queda como estaba** `$++`: cada valor de su lista sigue llevándose su `$`, `s$++ a$# b$#`, y ahí el siguiente `$` no es
+del resultado.
+
+Lo sujetan `probes/collections.txt` y las celdas `split-search-and-repeat-chain` y `operand-with-its-own-operator`.
 
 ## GLB-208 — Una función no podía tener su propia `_x`
 

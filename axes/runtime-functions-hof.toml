@@ -543,6 +543,8 @@ src    = """
 id     = "filter-after-split-predicate-not-a-bool-is-a-type-error"
 what   = "the same refusal on the path where the VM fuses the split and the filter: `s$/ \",\"$| f`"
 expect = "ok"
+# Until 2026-12-30 this read `s$/ ("," $| f)`: it filtered the delimiter, and was
+# green without asking what it says (GLB-207).
 src    = """
 !? {
     // `x`, not a literal: what a literal answers is known before running, and
