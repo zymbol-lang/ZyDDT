@@ -11832,8 +11832,8 @@ corría puede rechazarse ahora**: en las aplicaciones había uno, `ZyEdit/src/hi
 las posiciones que no usa. El navegador ya lo rechazaba, y rechazaba de más: `@ _i:1..2` con otra `_i` fuera. Un iterador
 es de su bucle, y ahora vale en los cuatro.
 
-**Lo que queda, igual en los cuatro:** una función tampoco puede tener su propia `_x` si el archivo tiene otra, y con `x`
-sí puede.
+**Lo que quedaba, igual en los cuatro:** una función tampoco podía tener su propia `_x` si el archivo tenía otra, y con `x`
+sí podía. Es GLB-208.
 
 Lo sujetan `isolation/underscore-in-an-earlier-block-changes-nothing` y `probes/names.txt`.
 
@@ -11858,3 +11858,73 @@ Lo sujeta `probes/words.txt`.
 
 El sitio de una edición puede ir entre paréntesis. En el navegador lo lee ahora una sola función, `parseUpdate`. Lo sujeta
 `probes/collections.txt`.
+
+## GLB-207 — `a$- 1$- 2` se leía `a$- (1$- 2)`
+
+**Estado:** **corregido 2026-12-29** — decidido por el autor
+**Encontrado por:** `zyquality/grammar/`, al comparar lo que dice la GUIDE con lo que hacen los motores
+**Motores:** los cuatro
+
+`a$+ 5$+ 6` son dos añadidos, y `a$- 1$- 2` era un error al ejecutarse (`$- requires an array, tuple, or string, got Int`),
+porque el valor de `$-` y de `$--` se llevaba el `$` siguiente. Donde ese `$` valía sobre un número no había ni error:
+`a$- 1#?` devolvía `a` entera. Ahora el valor termina en el siguiente `$`, como el de `$+`, y uno que necesite un `$` propio
+va entre paréntesis: `a$- (b$#)`. Como sentencia, `v$- 1$- 2` se rechaza igual que `v$+ 5$+ 6`: encadenar usa el resultado.
+
+Ningún programa de los 4 057 del espacio de trabajo lo usaba.
+
+**Lo que queda, igual en los cuatro:** `$?`, `$??`, `$/` y `$*` se siguen llevando el `$` siguiente: `s$/ ","$#` se lee
+`s$/ (","$#)` y falla. La gramática dice que todos los `$` se leen de izquierda a derecha.
+
+Lo sujeta `probes/collections.txt`.
+
+## GLB-208 — Una función no podía tener su propia `_x`
+
+**Estado:** **corregido 2026-12-29** — decidido por el autor, según MEM-2 y MEM-6
+**Encontrado por:** el resto de GLB-204
+**Motores:** los cuatro; el parámetro, sólo `zytw` y `zyvm`
+
+```zymbol
+_x = 1
+f(a) {
+    _x = a + 1       // se rechazaba; con `x`, no
+    <~ _x
+}
+```
+
+Una función es un entorno fuerte, y lo que escribe es suyo. Leer en ella la `_x` del archivo se sigue rechazando, y una
+constante `_K` también. Al mirarlo apareció otra cosa: en los motores Rust, `f(_x) { <~ _x }` se rechazaba **en cualquier
+programa**, y `(_x -> { <~ _x })` igual, porque el cuerpo se analizaba como un bloque dentro del de los parámetros.
+
+En un módulo no cambia: su `_x` no se lee ni se escribe desde sus funciones. Ahí `x = 5` escribe el estado (MEM-4), y una
+`_x = 5` que fuera local sería una escritura perdida sin aviso.
+
+Lo sujetan `isolation/private-name-of-a-function-is-its-own`, `isolation/private-parameter-is-the-function-s` y
+`probes/names.txt`.
+
+## GLB-209 — Una función llamaba a la lambda de una variable del archivo
+
+**Estado:** **corregido 2026-12-29** — decidido por el autor, según MEM-2
+**Encontrado por:** `zyquality/grammar/`
+**Motores:** los cuatro
+
+```zymbol
+dbl = (n -> n * 2)
+f(v) { <~ dbl(v) }          // corría
+g(xs) { <~ xs$> dbl }       // se rechazaba, y `v |> dbl` también
+```
+
+Llamar es leer la variable. Ahora se rechaza con las palabras de las demás lecturas, y la lambda entra como parámetro. Una
+constante (`F := …`) se sigue llamando, porque es global (MEM-1), y las funciones de un módulo llaman a las lambdas de su
+estado (MEM-4). **Un programa que corría puede rechazarse ahora**: de 4 057 cambiaron dos, los dos pruebas nuestras, y
+ninguna aplicación.
+
+Lo sujetan `isolation/file-lambda-is-not-called-from-a-function`, `isolation/file-lambda-crosses-as-a-parameter` y
+`corpus/errors/semantic/function_calls_a_file_lambda.zy`.
+
+## GLB-210 — La GUIDE decía que `>>~ (1,, 1)` escribe en la fila 1
+
+**Estado:** **corregido 2026-12-29** — en la GUIDE, decidido por el autor
+**Encontrado por:** la revisión de los ejemplos de la GUIDE
+**Motores:** ninguno lo hacía
+
+El cursor se mueve sólo con la fila y la columna. Con una de las dos se queda donde estaba.

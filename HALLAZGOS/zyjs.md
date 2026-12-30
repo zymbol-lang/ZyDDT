@@ -4287,3 +4287,21 @@ Fallaba con `'b' is undefined`. Lo sujeta `probes/functions.txt`.
 
 Un texto sin sitio se pintaba en ninguna parte. Ahora sigue donde estaba, como en una terminal. Y `>>~` admite el sitio
 leído de una tupla o un campo (`d.at`, `ps[1]`), como en Rust.
+
+## ZYJS-104 — La `_x` de un módulo se leía desde sus funciones, y lo que escribían se perdía
+
+**Estado:** **corregido 2026-12-29** — según GUIDE § 4
+**Encontrado por:** los programas de GLB-208
+**Motores:** `zyjs` y `zyjsvm`
+
+`bump() { _x = _x + 1 }` no hacía nada, sin aviso. Los motores Rust rechazan las dos cosas, y ahora el navegador también.
+Lo sujeta `corpus/modules_scope/underscore_state.zy`.
+
+## ZYJS-105 — Las llamadas entre funciones de un módulo no se comprobaban
+
+**Estado:** **corregido 2026-12-29** — sin decisión que tomar
+**Encontrado por:** el corpus, al corregir ZYJS-104
+**Motores:** `zyjs` y `zyjsvm`
+
+El analizador anotaba las funciones de un módulo como variables. Una llamada con argumentos de menos, o `\ f`, fallaba al
+ejecutarse la línea y no al empezar. Lo sujeta `corpus/modules_scope/module_calls_checked.zy`.

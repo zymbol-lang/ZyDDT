@@ -728,6 +728,57 @@ f(a) {
 >> f(1) ¶
 """
 
+# ── Two edges of MEM-2, decided 2026-12-29 (GLB-208, GLB-209) ───────────────
+
+[[cell]]
+id      = "file-lambda-is-not-called-from-a-function"
+premise = "MEM-2"
+expect  = "error"
+what    = "`dbl(a)` inside a function, with `dbl` a lambda the file holds: a call reads the variable, as `xs$> dbl` does (GLB-209)"
+src     = """
+dbl = (n -> n * 2)
+f(a) { <~ dbl(a) }
+>> f(3) ¶
+"""
+
+[[cell]]
+id      = "file-lambda-crosses-as-a-parameter"
+premise = "MEM-2"
+expect  = "ok"
+what    = "the control: the same lambda, given to the function, is called"
+src     = """
+dbl = (n -> n * 2)
+f(g, a) { <~ g(a) }
+? f(dbl, 3) <> 6 { >> 1 / 0 }
+"""
+
+[[cell]]
+id      = "private-name-of-a-function-is-its-own"
+premise = "MEM-2"
+expect  = "ok"
+what    = "`_x = …` inside a function writes the function's, and the file's `_x` stays as it was (GLB-208)"
+src     = """
+_x = 1
+f(a) {
+    _x = a + 1
+    ? a > 0 && f(a - 1) <> a { <~ 0 }
+    <~ _x
+}
+? f(3) <> 4 || _x <> 1 { >> 1 / 0 }
+"""
+
+[[cell]]
+id      = "private-parameter-is-the-function-s"
+premise = "MEM-2"
+expect  = "ok"
+what    = "`f(_x)` and `(_x -> { … })` read their own parameter (GLB-208)"
+src     = """
+_x = 1
+f(_x) { <~ _x + 1 }
+g = (_x -> { <~ _x + 1 })
+? f(3) <> 4 || g(5) <> 6 || _x <> 1 { >> 1 / 0 }
+"""
+
 [[cell]]
 id      = "undefined-name-inside-a-called-lambda"
 expect  = "error"

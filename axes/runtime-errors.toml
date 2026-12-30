@@ -519,15 +519,15 @@ ys = xs$> (x -> x + 1)
 [[cell]]
 id     = "error-inside-an-expression-lambda-called-in-a-function-has-a-line"
 expect = "error"
-what   = "`<~ h(v)` inside `f`, with `h = (s) -> s + 1`: the error is at the `<~`, after `en f` printed (ZYVM-012)"
+what   = "`<~ h(v)` inside `f`, with `(s) -> s + 1` given as `h`: the error is at the `<~`, after `en f` printed (ZYVM-012)"
 src    = """
-h = (s) -> s + 1
-f(v) {
+g = (s) -> s + 1
+f(h, v) {
     >> "en f" ¶
     <~ h(v)
 }
 x = "b"
->> f(x) ¶
+>> f(g, x) ¶
 """
 
 [[cell]]
